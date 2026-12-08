@@ -1,0 +1,130 @@
+import { useMemo } from 'react'
+import type { Transaction } from '../db'
+import { assetsByCurrency, monthLabel, shiftMonth, sumByCurrency, today, type Data } from '../data'
+import { Card, Money, STATUS, BADGE, TxRow, type Tab } from '../ui'
+
+export default function Home({ d, onEdit, goTo }: { d: Data; onEdit: (t: Transaction) => void; goTo: (t: Tab) => void }) {
+  const { accounts, txs, accById, catById, colorOf } = d
+  const month = today().slice(0, 7)
+  const prev = shiftMonth(month, -1)
+
+  const assets = useMemo(() => assetsByCurrency(accounts, txs), [accounts, txs])
+  const monthTxs = useMemo(() => txs.filter((t) => t.date.startsWith(month)), [txs, month])
+  const spent = useMemo(() => sumByCurrency(monthTxs, accById), [monthTxs, accById])
+  const prevSpent = useMemo(
+    () => new Map(sumByCurrency(txs.filter((t) => t.date.startsWith(prev)), accById)),
+    [txs, prev, accById],
+  )
+
+  const recap = useMemo(() => {
+    const m = new Map<string, { catId: string; currency: string; total: number }>()
+    for (const t of monthTxs) {
+      const currency = accById.get(t.account_id)?.currency ?? 'EUR'
+      const k = `${t.category_id}|${currency}`
+      const e = m.get(k) ?? { catId: t.category_id, currency, total: 0 }
+      e.total += t.amount
+      m.set(k, e)
+    }
+    return [...m.values()].sort((a, b) => b.total - a.total).slice(0, 5)
+  }, [monthTxs, accById])
+  const max = Math.max(1, ...recap.map((r) => r.total))
+
+  const todo = (['a_verifier', 'a_rembourser', 'remboursement_attendu'] as const)
+    .map((s) => ({ s, n: txs.filter((t) => t.status === s).length }))
+    .filter((x) => x.n > 0)
+
+  const recent = useMemo(
+    () => [...txs].sort((a, b) => b.date.localeCompare(a.date) || b.updated_at - a.updated_at).slice(0, 5),
+    [txs],
+  )
+
+  if (accounts.length === 0)
+    return (
+      <Card className="py-10 text-center">
+        <p className="mb-1 text-lg font-medium">Bienvenue 👋</p>
+        <p className="mb-4 text-muted">Commence par créer ton premier compte.</p>
+        <button className="rounded-xl bg-accent px-4 py-3 font-medium text-white" onClick={() => goTo('patrimoine')}>
+          Créer un compte
+        </button>
+      </Card>
+    )
+
+  return (
+    <div className="space-y-4">
+      {/* Avoirs */}
+      <Card className="bg-gradient-to-br from-brand to-card">
+        <p className="text-sm text-muted">Total des avoirs</p>
+        {assets.map(([cur, t]) => (
+          <div key={cur} className="mt-1">
+            <Money cents={t.dispo + t.investi} currency={cur} className="text-4xl font-semibold" />
+            <p className="mt-1 text-sm text-muted">
+              Disponible <Money cents={t.dispo} currency={cur} /> · Investi <Money cents={t.investi} currency={cur} />
+            </p>
+          </div>
+        ))}
+      </Card>
+
+      {/* Dépenses du mois */}
+      <Card>
+        <p className="text-sm capitalize text-muted">Dépenses · {monthLabel(month)}</p>
+        {spent.length === 0 && <p className="mt-1 text-muted">Aucune dépense ce mois-ci.</p>}
+        {spent.map(([cur, total]) => {
+          const before = prevSpent.get(cur)
+          const pct = before ? Math.round(((total - before) / before) * 100) : null
+          return (
+            <div key={cur} className="mt-1 flex items-baseline justify-between">
+              <Money cents={total} currency={cur} className="text-2xl font-semibold" />
+              {pct !== null && (
+                <span className={`text-sm ${pct > 0 ? 'text-neg' : pct < 0 ? 'text-pos' : 'text-muted'}`}>
+                  {pct > 0 ? '+' : ''}{pct} % vs mois préc.
+                </span>
+              )}
+            </div>
+          )
+        })}
+
+        {recap.length > 0 && (
+          <div className="mt-4 space-y-3">
+            {recap.map((r) => (
+              <div key={r.catId + r.currency}>
+                <div className="mb-1 flex justify-between text-sm">
+                  <span>{catById.get(r.catId)?.name ?? '?'}</span>
+                  <Money cents={r.total} currency={r.currency} className="text-muted" />
+                </div>
+                <div className="h-1.5 rounded-full bg-card2">
+                  <div className="h-1.5 rounded-full" style={{ width: `${(r.total / max) * 100}%`, background: colorOf(r.catId) }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* À traiter */}
+      {todo.length > 0 && (
+        <Card>
+          <p className="mb-2 text-sm text-muted">À traiter</p>
+          <div className="flex flex-wrap gap-2">
+            {todo.map(({ s, n }) => (
+              <button key={s} onClick={() => goTo('transactions')} className={`rounded-full px-3 py-1.5 text-sm ${BADGE[s]}`}>
+                {n} · {STATUS[s]}
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Récentes */}
+      <Card>
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted">Dernières dépenses</p>
+          <button className="text-sm text-accent" onClick={() => goTo('transactions')}>Tout voir</button>
+        </div>
+        <div className="divide-y divide-white/5">
+          {recent.length === 0 && <p className="py-3 text-muted">Rien pour l’instant. Appuie sur « + ».</p>}
+          {recent.map((t) => <TxRow key={t.id} t={t} d={d} showDate onClick={() => onEdit(t)} />)}
+        </div>
+      </Card>
+    </div>
+  )
+}
