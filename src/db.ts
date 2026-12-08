@@ -17,14 +17,34 @@ export interface Account extends Base {
   opening_balance: number // en CENTIMES
   opening_date: string // 'YYYY-MM-DD'
 }
-export interface Category extends Base { name: string; color: string }
+export type TxKind = 'depense' | 'revenu'
+export type Frequency = 'hebdo' | 'mensuel' | 'trimestriel' | 'annuel'
+
+// kind : une catégorie sert soit aux dépenses, soit aux revenus
+export interface Category extends Base { name: string; color: string; kind: TxKind }
 export interface Transaction extends Base {
-  amount: number // en CENTIMES, toujours positif (c'est une dépense)
+  kind: TxKind // 'depense' ou 'revenu'
+  amount: number // en CENTIMES, toujours positif ; le sens est donné par `kind`
   date: string // 'YYYY-MM-DD'
   account_id: string
   category_id: string
   note: string
   status: Status
+  recurring_id?: string | null // renseigné si l'opération vient d'une récurrence
+}
+
+/** Modèle d'opération récurrente : génère de vraies transactions à chaque échéance. */
+export interface Recurring extends Base {
+  kind: TxKind
+  amount: number // CENTIMES, positif
+  account_id: string
+  category_id: string
+  note: string
+  freq: Frequency
+  start_date: string // première échéance ; fixe aussi le jour du mois
+  end_date: string | null // dernière échéance possible (optionnel)
+  active: boolean
+  generated_until: string | null // date de la dernière échéance déjà générée
 }
 
 /* ---------------- PEA ---------------- */
@@ -67,8 +87,8 @@ export interface PeaOp extends Base {
   note: string
 }
 
-export type Row = Account | Category | Transaction | PeaPlan | PeaAsset | PeaOp
-export type TableName = 'accounts' | 'categories' | 'transactions' | 'pea_plans' | 'pea_assets' | 'pea_ops'
+export type Row = Account | Category | Transaction | Recurring | PeaPlan | PeaAsset | PeaOp
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'pea_plans' | 'pea_assets' | 'pea_ops'
 
 // File d'attente des modifications à envoyer lors de la prochaine synchro
 export interface OutboxOp {
@@ -85,6 +105,7 @@ class AppDB extends Dexie {
   pea_plans!: Table<PeaPlan, string>
   pea_assets!: Table<PeaAsset, string>
   pea_ops!: Table<PeaOp, string>
+  recurrings!: Table<Recurring, string>
   outbox!: Table<OutboxOp, string>
   constructor() {
     super('budget-app')
@@ -100,6 +121,13 @@ class AppDB extends Dexie {
       pea_assets: 'id, updated_at',
       pea_ops: 'id, plan_id, asset_id, date, updated_at',
     })
+    // Version 3 : revenus + opérations récurrentes. Les anciennes lignes sont des dépenses.
+    this.version(3)
+      .stores({ recurrings: 'id, updated_at' })
+      .upgrade(async (tx) => {
+        await tx.table('transactions').toCollection().modify((t) => { if (!t.kind) t.kind = 'depense' })
+        await tx.table('categories').toCollection().modify((c) => { if (!c.kind) c.kind = 'depense' })
+      })
   }
 }
 export const db = new AppDB()
@@ -121,17 +149,19 @@ export async function remove(table: TableName, row: Row) {
   await save(table, { ...row, deleted_at: Date.now() })
 }
 
-const SEED: [string, string][] =[
-  ['Courses', '#FF3B30'],       // Rouge
-  ['Logement', '#FF8C00'],      // Orange
-  ['Transport', '#FFD600'],     // Jaune
-  ['Resto', '#A3D900'],         // Vert citron
-  ['Santé', '#00C853'],         // Vert
-  ['Loisirs', '#00C9A7'],       // Turquoise
-  ['Abonnements', '#00B0FF'],   // Bleu ciel
-  ['Cadeau', '#4169E1'],        // Bleu
-  ['lbc', '#8B5CF6'],           // Violet
-  ['Autre', '#E84393'],         // Rose
+const SEED: [string, string][] = [
+  ['Courses', '#3985D6'], ['Logement', '#6FB1F0'], ['Transport', '#2A6CB8'],
+  ['Restaurants', '#8FC4F5'], ['Santé', '#4FD1C5'], ['Loisirs', '#7C8CF8'],
+  ['Abonnements', '#1F4F8F'], ['Autre', '#94A3B8'],
+]
+
+// Identifiants FIXES : si plusieurs appareils créent ces catégories, elles fusionnent au lieu de se dupliquer.
+const INCOME_SEED: [string, string, string][] = [
+  ['cat-revenu-salaire', 'Salaire', '#35B58A'],
+  ['cat-revenu-complementaire', 'Revenus complémentaires', '#4FD1C5'],
+  ['cat-revenu-remboursement', 'Remboursements', '#6FB1F0'],
+  ['cat-revenu-aides', 'Aides et allocations', '#8FC4F5'],
+  ['cat-revenu-autre', 'Autre revenu', '#94A3B8'],
 ]
 
 // Anciennes couleurs (thème vert/terre) → palette bleue du Dark Integral
@@ -141,12 +171,17 @@ const OLD_TO_NEW: Record<string, string> = {
 }
 
 export async function seedIfEmpty() {
+  const firstRun = (await db.categories.count()) === 0
   for (const c of await db.categories.toArray()) {
     const next = OLD_TO_NEW[c.color.toLowerCase()]
     if (next) await save('categories', { ...c, color: next })
   }
-  if ((await db.categories.count()) > 0) return
-  for (const [name, color] of SEED) {
-    await save('categories', { id: uid(), name, color, updated_at: 0, deleted_at: null })
+  if (firstRun) {
+    for (const [name, color] of SEED) {
+      await save('categories', { id: uid(), name, color, kind: 'depense', updated_at: 0, deleted_at: null })
+    }
+  }
+  for (const [id, name, color] of INCOME_SEED) {
+    if (!(await db.categories.get(id))) await save('categories', { id, name, color, kind: 'revenu', updated_at: 0, deleted_at: null })
   }
 }
