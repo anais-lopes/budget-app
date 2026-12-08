@@ -18,13 +18,13 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
   const peaBase = pea.reduce((s, x) => s + x.netContributed, 0)
 
   const assets = useMemo(() => {
-    const m = new Map(assetsByCurrency(accounts, txs))
+    const m = new Map(assetsByCurrency(accounts, txs, d.transfers))
     if (p.plans.length > 0) {
       const e = m.get('EUR') ?? { dispo: 0, investi: 0 }
       m.set('EUR', { ...e, investi: e.investi + peaValue })
     }
     return [...m.entries()]
-  }, [accounts, txs, p.plans.length, peaValue])
+  }, [accounts, txs, d.transfers, p.plans.length, peaValue])
 
   const monthTxs = useMemo(() => txs.filter((t) => t.date.startsWith(month)), [txs, month])
   const expMonth = useMemo(() => monthTxs.filter((t) => !isIncome(t)), [monthTxs])
