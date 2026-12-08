@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Account, type Category, type Transaction } from './db'
+import { db, type Account, type Category, type Recurring, type Transaction } from './db'
 
 /* ---------- dates & montants ---------- */
 
@@ -43,10 +43,12 @@ export function useData() {
   const acc = useRows<Account>(() => db.accounts.filter((a) => !a.deleted_at).toArray())
   const cat = useRows<Category>(() => db.categories.filter((c) => !c.deleted_at).toArray())
   const tx = useRows<Transaction>(() => db.transactions.filter((t) => !t.deleted_at).toArray())
+  const rec = useRows<Recurring>(() => db.recurrings.filter((r) => !r.deleted_at).toArray())
 
-  const loaded = acc !== undefined && cat !== undefined && tx !== undefined
+  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined
   const accounts = acc ?? EMPTY
   const cats = cat ?? EMPTY
+  const recurrings = rec ?? EMPTY
 
   // Ignore les dépenses dont le compte a été supprimé
   const txs = useMemo(() => {
@@ -58,14 +60,18 @@ export function useData() {
   const catById = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats])
   const colorOf = (id: string) => catById.get(id)?.color ?? '#5E7FA8'
 
-  return { loaded, accounts, cats, txs, accById, catById, colorOf }
+  return { loaded, accounts, cats, txs, recurrings, accById, catById, colorOf }
 }
 export type Data = ReturnType<typeof useData>
 
 /* ---------- calculs ---------- */
 
+export const isIncome = (t: Pick<Transaction, 'kind'>) => t.kind === 'revenu'
+/** Montant signé : + pour un revenu, - pour une dépense. */
+export const signed = (t: Transaction) => (isIncome(t) ? t.amount : -t.amount)
+
 export const balanceOf = (a: Account, txs: Transaction[]) =>
-  a.opening_balance - txs.filter((t) => t.account_id === a.id && t.date >= a.opening_date).reduce((s, t) => s + t.amount, 0)
+  a.opening_balance + txs.filter((t) => t.account_id === a.id && t.date >= a.opening_date).reduce((s, t) => s + signed(t), 0)
 
 /** Avoirs par devise : disponible (hors PEA) / investi (PEA). */
 export function assetsByCurrency(accounts: Account[], txs: Transaction[]) {
@@ -79,7 +85,7 @@ export function assetsByCurrency(accounts: Account[], txs: Transaction[]) {
   return [...m.entries()]
 }
 
-/** Total des dépenses par devise. */
+/** Total par devise (à appeler sur une liste déjà filtrée : dépenses OU revenus). */
 export function sumByCurrency(list: Transaction[], accById: Map<string, Account>) {
   const m = new Map<string, number>()
   for (const t of list) {
