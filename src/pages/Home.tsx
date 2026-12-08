@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { Transaction } from '../db'
-import { assetsByCurrency, monthLabel, shiftMonth, sumByCurrency, today, type Data } from '../data'
+import { assetsByCurrency, fmtDay, isIncome, monthLabel, shiftMonth, sumByCurrency, today, type Data } from '../data'
+import { nextAfter } from '../recurring'
 import type { PeaData } from '../peaData'
 import { summarize, fmtPct } from '../pea'
 import { Card, Money, STATUS, BADGE, TxRow, type Tab } from '../ui'
@@ -25,15 +26,18 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
   }, [accounts, txs, p.plans.length, peaValue])
 
   const monthTxs = useMemo(() => txs.filter((t) => t.date.startsWith(month)), [txs, month])
-  const spent = useMemo(() => sumByCurrency(monthTxs, accById), [monthTxs, accById])
-  const prevSpent = useMemo(
-    () => new Map(sumByCurrency(txs.filter((t) => t.date.startsWith(prev)), accById)),
+  const expMonth = useMemo(() => monthTxs.filter((t) => !isIncome(t)), [monthTxs])
+  const exp = useMemo(() => new Map(sumByCurrency(expMonth, accById)), [expMonth, accById])
+  const inc = useMemo(() => new Map(sumByCurrency(monthTxs.filter(isIncome), accById)), [monthTxs, accById])
+  const prevExp = useMemo(
+    () => new Map(sumByCurrency(txs.filter((t) => !isIncome(t) && t.date.startsWith(prev)), accById)),
     [txs, prev, accById],
   )
+  const curs = [...new Set([...inc.keys(), ...exp.keys()])]
 
   const recap = useMemo(() => {
     const m = new Map<string, { catId: string; currency: string; total: number }>()
-    for (const t of monthTxs) {
+    for (const t of expMonth) {
       const currency = accById.get(t.account_id)?.currency ?? 'EUR'
       const k = `${t.category_id}|${currency}`
       const e = m.get(k) ?? { catId: t.category_id, currency, total: 0 }
@@ -41,8 +45,18 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
       m.set(k, e)
     }
     return [...m.values()].sort((a, b) => b.total - a.total).slice(0, 5)
-  }, [monthTxs, accById])
+  }, [expMonth, accById])
   const max = Math.max(1, ...recap.map((r) => r.total))
+
+  const upcoming = useMemo(
+    () => d.recurrings
+      .filter((r) => r.active)
+      .map((r) => ({ r, next: nextAfter(r, today()) }))
+      .filter((x): x is { r: typeof x.r; next: string } => x.next !== null)
+      .sort((a, b) => a.next.localeCompare(b.next))
+      .slice(0, 3),
+    [d.recurrings],
+  )
 
   const todo = (['a_verifier', 'a_rembourser', 'remboursement_attendu'] as const)
     .map((s) => ({ s, n: txs.filter((t) => t.status === s).length }))
@@ -93,20 +107,26 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
         </button>
       )}
 
-      {/* Dépenses du mois */}
+      {/* Ce mois-ci */}
       <Card>
-        <p className="text-sm capitalize text-muted">Dépenses · {monthLabel(month)}</p>
-        {spent.length === 0 && <p className="mt-1 text-muted">Aucune dépense ce mois-ci.</p>}
-        {spent.map(([cur, total]) => {
-          const before = prevSpent.get(cur)
-          const pct = before ? Math.round(((total - before) / before) * 100) : null
+        <p className="text-sm capitalize text-muted">Ce mois-ci · {monthLabel(month)}</p>
+        {curs.length === 0 && <p className="mt-1 text-muted">Aucune opération ce mois-ci.</p>}
+        {curs.map((cur) => {
+          const i = inc.get(cur) ?? 0
+          const e = exp.get(cur) ?? 0
+          const before = prevExp.get(cur)
+          const pct = before ? Math.round(((e - before) / before) * 100) : null
           return (
-            <div key={cur} className="mt-1 flex items-baseline justify-between">
-              <Money cents={total} currency={cur} tone="expense" className="text-2xl font-semibold" />
+            <div key={cur} className="mt-2">
+              <div className="grid grid-cols-3 gap-2">
+                <div><span className="text-xs text-muted">Revenus</span><br /><Money cents={i} currency={cur} tone="gain" className="text-lg font-semibold" /></div>
+                <div><span className="text-xs text-muted">Dépenses</span><br /><Money cents={e} currency={cur} tone="expense" className="text-lg font-semibold" /></div>
+                <div><span className="text-xs text-muted">Solde</span><br /><Money cents={i - e} currency={cur} tone="gain" className="text-lg font-semibold" /></div>
+              </div>
               {pct !== null && (
-                <span className={`text-sm ${pct > 0 ? 'text-neg' : pct < 0 ? 'text-pos' : 'text-muted'}`}>
-                  {pct > 0 ? '+' : ''}{pct} % vs mois préc.
-                </span>
+                <p className={`mt-1 text-xs ${pct > 0 ? 'text-neg' : pct < 0 ? 'text-pos' : 'text-muted'}`}>
+                  Dépenses {pct > 0 ? '+' : ''}{pct} % vs mois précédent
+                </p>
               )}
             </div>
           )
@@ -114,6 +134,7 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
 
         {recap.length > 0 && (
           <div className="mt-4 space-y-3">
+            <p className="text-sm text-muted">Dépenses par catégorie</p>
             {recap.map((r) => (
               <div key={r.catId + r.currency}>
                 <div className="mb-1 flex justify-between text-sm">
@@ -128,6 +149,24 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
           </div>
         )}
       </Card>
+
+      {/* Prochaines échéances */}
+      {upcoming.length > 0 && (
+        <Card>
+          <p className="mb-1 text-sm text-muted">Prochaines échéances</p>
+          <div className="divide-y divide-white/5">
+            {upcoming.map(({ r, next }) => (
+              <div key={r.id} className="flex items-center justify-between py-2.5">
+                <div>
+                  <div>{r.note || catById.get(r.category_id)?.name || '?'}</div>
+                  <div className="text-xs text-muted">{fmtDay(next)}</div>
+                </div>
+                <Money cents={r.amount} currency={accById.get(r.account_id)?.currency ?? 'EUR'} tone={r.kind === 'revenu' ? 'gain' : 'expense'} />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* À traiter */}
       {todo.length > 0 && (
@@ -146,7 +185,7 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
       {/* Récentes */}
       <Card>
         <div className="flex items-center justify-between">
-          <p className="text-sm text-muted">Dernières dépenses</p>
+          <p className="text-sm text-muted">Dernières opérations</p>
           <button className="text-sm text-accent" onClick={() => goTo('transactions')}>Tout voir</button>
         </div>
         <div className="divide-y divide-white/5">
