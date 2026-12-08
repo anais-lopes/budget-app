@@ -121,10 +121,17 @@ export async function remove(table: TableName, row: Row) {
   await save(table, { ...row, deleted_at: Date.now() })
 }
 
-const SEED: [string, string][] = [
-  ['Courses', '#3985D6'], ['Logement', '#6FB1F0'], ['Transport', '#2A6CB8'],
-  ['Restaurants', '#8FC4F5'], ['Santé', '#4FD1C5'], ['Loisirs', '#7C8CF8'],
-  ['Abonnements', '#1F4F8F'], ['Autre', '#94A3B8'],
+const SEED: [string, string][] =[
+  ['Courses', '#FF3B30'],       // Rouge
+  ['Logement', '#FF8C00'],      // Orange
+  ['Transport', '#FFD600'],     // Jaune
+  ['Resto', '#A3D900'],         // Vert citron
+  ['Santé', '#00C853'],         // Vert
+  ['Loisirs', '#00C9A7'],       // Turquoise
+  ['Abonnements', '#00B0FF'],   // Bleu ciel
+  ['Cadeau', '#4169E1'],        // Bleu
+  ['lbc', '#8B5CF6'],           // Violet
+  ['Autre', '#E84393'],         // Rose
 ]
 
 // Anciennes couleurs (thème vert/terre) → palette bleue du Dark Integral
