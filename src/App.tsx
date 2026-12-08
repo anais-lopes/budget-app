@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { Transaction } from './db'
-import { useData } from './data'
+import type { Recurring, Transaction } from './db'
+import { today, useData } from './data'
+import { generateDue } from './recurring'
 import { usePea } from './peaData'
 import { Card, Hidden, Icon, Sheet, type Tab } from './ui'
 import ExpenseForm from './ExpenseForm'
@@ -8,6 +9,8 @@ import Home from './pages/Home'
 import Transactions from './pages/Transactions'
 import Invest from './pages/Invest'
 import More from './pages/More'
+
+type FormState = { tx: Transaction | null; rec: Recurring | null; repeat?: boolean }
 
 const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
   { id: 'accueil', label: 'Accueil', icon: 'home' },
@@ -21,12 +24,24 @@ export default function App() {
   const d = useData()
   const p = usePea()
   const [tab, setTab] = useState<Tab>('accueil')
-  const [form, setForm] = useState<Transaction | 'new' | null>(null)
+  const [form, setForm] = useState<FormState | null>(null)
   const [hidden, setHidden] = useState(() => localStorage.getItem('hidden') === '1')
 
   useEffect(() => localStorage.setItem('hidden', hidden ? '1' : '0'), [hidden])
 
-  const add = () => (d.accounts.length === 0 ? setTab('plus') : setForm('new'))
+  // Génère les échéances récurrentes arrivées à terme : au démarrage, puis à chaque retour dans l'appli
+  useEffect(() => {
+    if (!d.loaded) return
+    const run = () => void generateDue(today())
+    run()
+    const onVisible = () => document.visibilityState === 'visible' && run()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [d.loaded])
+
+  const editTx = (t: Transaction) => setForm({ tx: t, rec: null })
+
+  const add = () => (d.accounts.length === 0 ? setTab('plus') : setForm({ tx: null, rec: null }))
 
   const NavItem = ({ t }: { t: (typeof TABS)[number] }) => (
     <button
@@ -53,9 +68,9 @@ export default function App() {
         </header>
 
         {!d.loaded ? null : tab === 'accueil' ? (
-          <Home d={d} p={p} onEdit={setForm} goTo={setTab} />
+          <Home d={d} p={p} onEdit={editTx} goTo={setTab} />
         ) : tab === 'transactions' ? (
-          d.accounts.length === 0 ? <Card className="text-center text-muted">Crée d’abord un compte dans « Plus ».</Card> : <Transactions d={d} onEdit={setForm} />
+          d.accounts.length === 0 ? <Card className="text-center text-muted">Crée d’abord un compte dans « Plus ».</Card> : <Transactions d={d} onEdit={editTx} onEditRec={(r) => setForm({ tx: null, rec: r })} onNewRec={() => setForm({ tx: null, rec: null, repeat: true })} />
         ) : tab === 'investir' ? (
           <Invest p={p} />
         ) : tab === 'plus' ? (
@@ -73,7 +88,7 @@ export default function App() {
           <NavItem t={TABS[0]} />
           <NavItem t={TABS[1]} />
           <div className="flex justify-center">
-            <button onClick={add} aria-label="Ajouter une dépense"
+            <button onClick={add} aria-label="Ajouter une opération"
               className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-white active:opacity-80">
               <Icon name="plus" className="h-6 w-6" />
             </button>
@@ -85,8 +100,11 @@ export default function App() {
       </nav>
 
       {form && (
-        <Sheet title={form === 'new' ? 'Nouvelle dépense' : 'Modifier la dépense'} onClose={() => setForm(null)}>
-          <ExpenseForm initial={form === 'new' ? null : form} d={d} onClose={() => setForm(null)} />
+        <Sheet
+          title={form.rec ? 'Opération récurrente' : form.tx ? 'Modifier l’opération' : form.repeat ? 'Nouvelle récurrence' : 'Nouvelle opération'}
+          onClose={() => setForm(null)}
+        >
+          <ExpenseForm initial={form.tx} rec={form.rec} repeatDefault={form.repeat} d={d} onClose={() => setForm(null)} />
         </Sheet>
       )}
     </Hidden.Provider>
