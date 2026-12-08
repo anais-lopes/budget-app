@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
-import type { Status, Transaction } from './db'
+import type { Status, Transaction, Transfer } from './db'
 import { fmtDay, type Data } from './data'
 import { fmtPrice } from './pea'
 
@@ -166,6 +166,42 @@ export function TxRow({ t, d, showDate, onClick }: { t: Transaction; d: Data; sh
         </div>
       </div>
       <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={t.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
+    </button>
+  )
+}
+
+/** Sélecteur Dépense / Revenu (/ Virement quand on crée une nouvelle opération). */
+export function KindToggle({ value, onChange, transfer }: {
+  value: 'depense' | 'revenu' | 'virement'
+  onChange: (k: 'depense' | 'revenu' | 'virement') => void
+  transfer: boolean
+}) {
+  const items: ['depense' | 'revenu' | 'virement', string][] = [['depense', 'Dépense'], ['revenu', 'Revenu'], ...(transfer ? [['virement', 'Virement'] as ['virement', string]] : [])]
+  return (
+    <div className="flex rounded-xl bg-card2 p-1">
+      {items.map(([k, label]) => (
+        <button key={k} type="button" onClick={() => onChange(k)}
+          className={`flex-1 rounded-lg py-2 text-sm font-medium ${value === k ? 'bg-accent text-white' : 'text-muted'}`}>{label}</button>
+      ))}
+    </div>
+  )
+}
+
+export function TransferRow({ t, d, onClick }: { t: Transfer; d: Data; onClick: () => void }) {
+  const from = d.accById.get(t.from_id)
+  const to = d.accById.get(t.to_id)
+  const cross = !!from && !!to && from.currency !== to.currency
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
+      <span className="h-9 w-1 shrink-0 rounded-full bg-muted/50" />
+      <div className="min-w-0 flex-1">
+        <div className="truncate">⇄ {from?.name ?? '?'} → {to?.name ?? '?'}</div>
+        <div className="mt-0.5 text-xs text-muted">Virement{t.note ? ` · ${t.note}` : ''}{t.recurring_id ? ' · ↻' : ''}</div>
+      </div>
+      <div className="text-right">
+        <Money cents={t.amount} currency={from?.currency ?? 'EUR'} className="font-medium" />
+        {cross && <div className="text-xs text-muted">→ <Money cents={t.to_amount} currency={to!.currency} /></div>}
+      </div>
     </button>
   )
 }
