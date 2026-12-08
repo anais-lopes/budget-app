@@ -27,7 +27,10 @@ export const fmtDay = (d: string) =>
 
 /* ---------- couleurs de catégories (nuances de bleu, cf. §5.3) ---------- */
 
-const PALETTE = ['#3985D6', '#6FB1F0', '#2A6CB8', '#8FC4F5', '#4FD1C5', '#1F4F8F', '#A9C7E8', '#5E7FA8']
+export const PALETTE = [
+  '#3985D6', '#6FB1F0', '#2A6CB8', '#8FC4F5', '#4FD1C5', '#1F4F8F',
+  '#35B58A', '#7C8CF8', '#9F7AEA', '#A9C7E8', '#5E7FA8', '#94A3B8',
+]
 
 /* ---------- accès aux données ---------- */
 
@@ -53,10 +56,7 @@ export function useData() {
 
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const catById = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats])
-  const colorOf = (id: string) => {
-    const i = cats.findIndex((c) => c.id === id)
-    return i < 0 ? '#5E7FA8' : PALETTE[i % PALETTE.length]
-  }
+  const colorOf = (id: string) => catById.get(id)?.color ?? '#5E7FA8'
 
   return { loaded, accounts, cats, txs, accById, catById, colorOf }
 }
