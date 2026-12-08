@@ -40,7 +40,7 @@ export default function Transactions({ d, onEdit }: { d: Data; onEdit: (t: Trans
           <div className="font-medium capitalize">{monthLabel(month)}</div>
           <div className="text-sm text-muted">
             {totals.length === 0 ? '—' : totals.map(([cur, t], i) => (
-              <span key={cur}>{i > 0 && ' · '}<Money cents={t} currency={cur} /></span>
+              <span key={cur}>{i > 0 && ' · '}<Money cents={t} currency={cur} tone="expense" /></span>
             ))}
           </div>
         </div>
