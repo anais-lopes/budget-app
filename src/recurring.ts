@@ -66,6 +66,10 @@ async function run(on: string) {
   for (const r of recs) {
     const account = await db.accounts.get(r.account_id)
     if (!account || account.deleted_at) continue
+    if (r.kind === 'virement') {
+      const to = r.to_account_id ? await db.accounts.get(r.to_account_id) : null
+      if (!to || to.deleted_at) continue
+    }
     const stop = r.end_date && r.end_date < on ? r.end_date : on
     let latest = r.generated_until
     for (let n = 0; n < LIMIT; n++) {
@@ -73,7 +77,14 @@ async function run(on: string) {
       if (date > stop) break
       if (r.generated_until && date <= r.generated_until) continue
       const id = `${r.id}_${date}`
-      if (!(await db.transactions.get(id))) {
+      if (r.kind === 'virement') {
+        if (!(await db.transfers.get(id))) {
+          await save('transfers', {
+            id, updated_at: 0, deleted_at: null, date, from_id: r.account_id, to_id: r.to_account_id ?? '',
+            amount: r.amount, to_amount: r.to_amount ?? r.amount, note: r.note, recurring_id: r.id,
+          })
+        }
+      } else if (!(await db.transactions.get(id))) {
         await save('transactions', {
           id, updated_at: 0, deleted_at: null, kind: r.kind, amount: r.amount, date,
           account_id: r.account_id, category_id: r.category_id, note: r.note, status: 'normal', recurring_id: r.id,
