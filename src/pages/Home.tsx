@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import type { Transaction } from '../db'
 import { assetsByCurrency, fmtDay, isIncome, monthLabel, shiftMonth, sumByCurrency, today, type Data } from '../data'
 import { nextAfter } from '../recurring'
+import { monthBudget, type Ctx } from '../budget'
 import type { PeaData } from '../peaData'
 import { summarize, fmtPct } from '../pea'
-import { Card, Money, STATUS, BADGE, TxRow, type Tab } from '../ui'
+import { Card, LEVEL, Money, STATUS, BADGE, TxRow, type Tab } from '../ui'
 
 export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEdit: (t: Transaction) => void; goTo: (t: Tab) => void }) {
   const { accounts, txs, accById, catById, colorOf } = d
@@ -47,6 +48,15 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
     return [...m.values()].sort((a, b) => b.total - a.total).slice(0, 5)
   }, [expMonth, accById])
   const max = Math.max(1, ...recap.map((r) => r.total))
+
+  const budgetCtx: Ctx = useMemo(
+    () => ({ cats: d.cats, txs, accById, budgets: d.budgets, recurrings: d.recurrings, month, on: today() }),
+    [d.cats, txs, accById, d.budgets, d.recurrings, month],
+  )
+  const budgets = useMemo(
+    () => [...new Set(d.budgets.map((b) => b.currency))].map((cur) => monthBudget(budgetCtx, cur)).filter((m) => m.global !== null),
+    [d.budgets, budgetCtx],
+  )
 
   const upcoming = useMemo(
     () => d.recurrings
@@ -149,6 +159,39 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
           </div>
         )}
       </Card>
+
+      {/* Budget du mois */}
+      {budgets.map((m) => {
+        const lv = m.level ?? 'ok'
+        const flagged = m.lines.filter((l) => l.budget && l.level && l.level !== 'ok')
+        return (
+          <button key={m.cur} className="block w-full text-left" onClick={() => goTo('budgets')}>
+            <Card>
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted">Budget du mois</p>
+                {lv !== 'ok' && <span className={`text-xs ${LEVEL[lv].text}`}>{lv === 'over' ? 'Dépassé' : 'Limite proche'}</span>}
+              </div>
+              <div className="mt-1 flex items-baseline gap-2">
+                <Money cents={Math.abs(m.remaining!)} currency={m.cur} className={`text-2xl font-semibold ${lv === 'over' ? 'text-neg' : ''}`} />
+                <span className="text-sm text-muted">{m.remaining! >= 0 ? 'restants' : 'de dépassement'}</span>
+              </div>
+              <div className="mt-2 h-1.5 rounded-full bg-card2">
+                <div className={`h-1.5 rounded-full ${LEVEL[lv].bar}`} style={{ width: `${Math.min(100, (m.ratio ?? 0) * 100)}%` }} />
+              </div>
+              {m.daily !== null && <p className="mt-2 text-sm text-muted">≈ <Money cents={m.daily} currency={m.cur} className="text-ink" /> par jour pendant {m.daysLeft} jours</p>}
+              {flagged.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {flagged.map((l) => (
+                    <span key={l.catId} className={`rounded-full px-2.5 py-1 text-xs ${l.level === 'over' ? 'bg-neg/15 text-neg' : 'bg-amber-400/15 text-amber-300'}`}>
+                      {catById.get(l.catId)?.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </button>
+        )
+      })}
 
       {/* Prochaines échéances */}
       {upcoming.length > 0 && (
