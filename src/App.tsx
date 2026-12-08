@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Recurring, Transaction } from './db'
+import type { Recurring, Transaction, Transfer } from './db'
 import { today, useData } from './data'
 import { generateDue } from './recurring'
 import { allAlerts } from './budget'
@@ -11,6 +11,7 @@ import Transactions from './pages/Transactions'
 import Invest from './pages/Invest'
 import Budgets from './pages/Budgets'
 import More from './pages/More'
+import TransferForm from './TransferForm'
 
 type FormState = { tx: Transaction | null; rec: Recurring | null; repeat?: boolean }
 
@@ -27,6 +28,7 @@ export default function App() {
   const p = usePea()
   const [tab, setTab] = useState<Tab>('accueil')
   const [form, setForm] = useState<FormState | null>(null)
+  const [trForm, setTrForm] = useState<Transfer | null>(null)
   const [hidden, setHidden] = useState(() => localStorage.getItem('hidden') === '1')
 
   useEffect(() => localStorage.setItem('hidden', hidden ? '1' : '0'), [hidden])
@@ -88,7 +90,7 @@ export default function App() {
         {!d.loaded ? null : tab === 'accueil' ? (
           <Home d={d} p={p} onEdit={editTx} goTo={setTab} />
         ) : tab === 'transactions' ? (
-          d.accounts.length === 0 ? <Card className="text-center text-muted">Crée d’abord un compte dans « Plus ».</Card> : <Transactions d={d} onEdit={editTx} onEditRec={(r) => setForm({ tx: null, rec: r })} onNewRec={() => setForm({ tx: null, rec: null, repeat: true })} />
+          d.accounts.length === 0 ? <Card className="text-center text-muted">Crée d’abord un compte dans « Plus ».</Card> : <Transactions d={d} onEdit={editTx} onEditTr={setTrForm} onEditRec={(r) => setForm({ tx: null, rec: r })} onNewRec={() => setForm({ tx: null, rec: null, repeat: true })} />
         ) : tab === 'investir' ? (
           <Invest p={p} />
         ) : tab === 'plus' ? (
@@ -120,6 +122,11 @@ export default function App() {
           onClose={() => setForm(null)}
         >
           <ExpenseForm initial={form.tx} rec={form.rec} repeatDefault={form.repeat} d={d} onClose={() => setForm(null)} />
+        </Sheet>
+      )}
+      {trForm && (
+        <Sheet title="Modifier le virement" onClose={() => setTrForm(null)}>
+          <TransferForm initial={trForm} rec={null} d={d} onClose={() => setTrForm(null)} />
         </Sheet>
       )}
     </Hidden.Provider>
