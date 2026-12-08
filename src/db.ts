@@ -47,6 +47,19 @@ export interface Recurring extends Base {
   generated_until: string | null // date de la dernière échéance déjà générée
 }
 
+/**
+ * Budget mensuel d'une catégorie (category_id = null : budget GLOBAL), dans une devise.
+ * Il s'applique à partir de `from_month` et jusqu'à la prochaine ligne plus récente :
+ * modifier le budget de décembre ne réécrit donc pas l'historique de novembre.
+ * Un montant de 0 signifie « plus de budget à partir de ce mois ».
+ */
+export interface Budget extends Base {
+  category_id: string | null
+  currency: string
+  amount: number // CENTIMES par mois
+  from_month: string // 'YYYY-MM'
+}
+
 /* ---------------- PEA ---------------- */
 
 export type PeaOpKind = 'versement' | 'retrait' | 'achat' | 'vente' | 'dividende' | 'frais'
@@ -87,8 +100,8 @@ export interface PeaOp extends Base {
   note: string
 }
 
-export type Row = Account | Category | Transaction | Recurring | PeaPlan | PeaAsset | PeaOp
-export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'pea_plans' | 'pea_assets' | 'pea_ops'
+export type Row = Account | Category | Transaction | Recurring | Budget | PeaPlan | PeaAsset | PeaOp
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'pea_plans' | 'pea_assets' | 'pea_ops'
 
 // File d'attente des modifications à envoyer lors de la prochaine synchro
 export interface OutboxOp {
@@ -106,6 +119,7 @@ class AppDB extends Dexie {
   pea_assets!: Table<PeaAsset, string>
   pea_ops!: Table<PeaOp, string>
   recurrings!: Table<Recurring, string>
+  budgets!: Table<Budget, string>
   outbox!: Table<OutboxOp, string>
   constructor() {
     super('budget-app')
@@ -128,6 +142,8 @@ class AppDB extends Dexie {
         await tx.table('transactions').toCollection().modify((t) => { if (!t.kind) t.kind = 'depense' })
         await tx.table('categories').toCollection().modify((c) => { if (!c.kind) c.kind = 'depense' })
       })
+    // Version 4 : budgets mensuels
+    this.version(4).stores({ budgets: 'id, from_month, updated_at' })
   }
 }
 export const db = new AppDB()
