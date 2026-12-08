@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Recurring, Transaction } from './db'
 import { today, useData } from './data'
 import { generateDue } from './recurring'
+import { allAlerts } from './budget'
 import { usePea } from './peaData'
 import { Card, Hidden, Icon, Sheet, type Tab } from './ui'
 import ExpenseForm from './ExpenseForm'
 import Home from './pages/Home'
 import Transactions from './pages/Transactions'
 import Invest from './pages/Invest'
+import Budgets from './pages/Budgets'
 import More from './pages/More'
 
 type FormState = { tx: Transaction | null; rec: Recurring | null; repeat?: boolean }
@@ -39,6 +41,12 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [d.loaded])
 
+  // Nombre d'alertes budget du mois en cours (point rouge sur l'onglet Budgets)
+  const alertCount = useMemo(
+    () => allAlerts({ cats: d.cats, txs: d.txs, accById: d.accById, budgets: d.budgets, recurrings: d.recurrings, month: today().slice(0, 7), on: today() }).length,
+    [d.cats, d.txs, d.accById, d.budgets, d.recurrings],
+  )
+
   const editTx = (t: Transaction) => setForm({ tx: t, rec: null })
 
   const add = () => (d.accounts.length === 0 ? setTab('plus') : setForm({ tx: null, rec: null }))
@@ -47,9 +55,10 @@ export default function App() {
     <button
       onClick={() => setTab(t.id)}
       aria-current={tab === t.id ? 'page' : undefined}
-      className={`flex flex-col items-center gap-0.5 py-1 text-[11px] ${tab === t.id ? 'text-accent' : 'text-muted'}`}
+      className={`relative flex flex-col items-center gap-0.5 py-1 text-[11px] ${tab === t.id ? 'text-accent' : 'text-muted'}`}
     >
       <Icon name={t.icon} />
+      {t.id === 'budgets' && alertCount > 0 && <span className="absolute right-3 top-0.5 h-2 w-2 rounded-full bg-neg" />}
       {t.label}
     </button>
   )
@@ -76,10 +85,7 @@ export default function App() {
         ) : tab === 'plus' ? (
           <More d={d} hidden={hidden} setHidden={setHidden} />
         ) : (
-          <Card className="py-10 text-center">
-            <p className="mb-1 text-lg font-medium">Budgets</p>
-            <p className="text-muted">Cette rubrique arrive bientôt.</p>
-          </Card>
+          <Budgets d={d} />
         )}
       </div>
 
