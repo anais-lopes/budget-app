@@ -1,30 +1,32 @@
 import { useEffect, useState } from 'react'
 import type { Transaction } from './db'
 import { useData } from './data'
+import { usePea } from './peaData'
 import { Card, Hidden, Icon, Sheet, type Tab } from './ui'
 import ExpenseForm from './ExpenseForm'
 import Home from './pages/Home'
 import Transactions from './pages/Transactions'
-import Wealth from './pages/Wealth'
+import Invest from './pages/Invest'
 import More from './pages/More'
 
 const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
   { id: 'accueil', label: 'Accueil', icon: 'home' },
   { id: 'transactions', label: 'Opérations', icon: 'list' },
   { id: 'budgets', label: 'Budgets', icon: 'pie' },
-  { id: 'patrimoine', label: 'Patrimoine', icon: 'bank' },
+  { id: 'investir', label: 'Investir', icon: 'trend' },
   { id: 'plus', label: 'Plus', icon: 'more' },
 ]
 
 export default function App() {
   const d = useData()
+  const p = usePea()
   const [tab, setTab] = useState<Tab>('accueil')
   const [form, setForm] = useState<Transaction | 'new' | null>(null)
   const [hidden, setHidden] = useState(() => localStorage.getItem('hidden') === '1')
 
   useEffect(() => localStorage.setItem('hidden', hidden ? '1' : '0'), [hidden])
 
-  const add = () => (d.accounts.length === 0 ? setTab('patrimoine') : setForm('new'))
+  const add = () => (d.accounts.length === 0 ? setTab('plus') : setForm('new'))
 
   const NavItem = ({ t }: { t: (typeof TABS)[number] }) => (
     <button
@@ -51,13 +53,13 @@ export default function App() {
         </header>
 
         {!d.loaded ? null : tab === 'accueil' ? (
-          <Home d={d} onEdit={setForm} goTo={setTab} />
+          <Home d={d} p={p} onEdit={setForm} goTo={setTab} />
         ) : tab === 'transactions' ? (
-          d.accounts.length === 0 ? <Card className="text-center text-muted">Crée d’abord un compte dans « Patrimoine ».</Card> : <Transactions d={d} onEdit={setForm} />
-        ) : tab === 'patrimoine' ? (
-          <Wealth d={d} />
+          d.accounts.length === 0 ? <Card className="text-center text-muted">Crée d’abord un compte dans « Plus ».</Card> : <Transactions d={d} onEdit={setForm} />
+        ) : tab === 'investir' ? (
+          <Invest p={p} />
         ) : tab === 'plus' ? (
-          <More hidden={hidden} setHidden={setHidden} />
+          <More d={d} hidden={hidden} setHidden={setHidden} />
         ) : (
           <Card className="py-10 text-center">
             <p className="mb-1 text-lg font-medium">Budgets</p>
