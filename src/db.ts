@@ -121,14 +121,25 @@ export async function remove(table: TableName, row: Row) {
   await save(table, { ...row, deleted_at: Date.now() })
 }
 
+const SEED: [string, string][] = [
+  ['Courses', '#3985D6'], ['Logement', '#6FB1F0'], ['Transport', '#2A6CB8'],
+  ['Restaurants', '#8FC4F5'], ['Santé', '#4FD1C5'], ['Loisirs', '#7C8CF8'],
+  ['Abonnements', '#1F4F8F'], ['Autre', '#94A3B8'],
+]
+
+// Anciennes couleurs (thème vert/terre) → palette bleue du Dark Integral
+const OLD_TO_NEW: Record<string, string> = {
+  '#4d7c5a': '#3985D6', '#7c6a4d': '#6FB1F0', '#4d6a7c': '#2A6CB8', '#a0623c': '#8FC4F5',
+  '#9c4d5a': '#4FD1C5', '#6b5a9c': '#7C8CF8', '#5a8f8f': '#1F4F8F', '#8a8a80': '#94A3B8',
+}
+
 export async function seedIfEmpty() {
+  for (const c of await db.categories.toArray()) {
+    const next = OLD_TO_NEW[c.color.toLowerCase()]
+    if (next) await save('categories', { ...c, color: next })
+  }
   if ((await db.categories.count()) > 0) return
-  const cats: [string, string][] = [
-    ['Courses', '#4d7c5a'], ['Logement', '#7c6a4d'], ['Transport', '#4d6a7c'],
-    ['Restaurants', '#a0623c'], ['Santé', '#9c4d5a'], ['Loisirs', '#6b5a9c'],
-    ['Abonnements', '#5a8f8f'], ['Autre', '#8a8a80'],
-  ]
-  for (const [name, color] of cats) {
+  for (const [name, color] of SEED) {
     await save('categories', { id: uid(), name, color, updated_at: 0, deleted_at: null })
   }
 }
