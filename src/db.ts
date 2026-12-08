@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 
 export type Status = 'normal' | 'a_verifier' | 'a_rembourser' | 'remboursement_attendu'
-export type AccountType = 'courant' | 'epargne' | 'pea' | 'especes'
+export type AccountType = 'courant' | 'epargne' | 'pea' | 'especes' | 'titres' | 'assurance_vie' | 'autre'
 
 // Champs communs : indispensables pour la synchro (Drive aujourd'hui, serveur perso demain)
 interface Base {
@@ -35,7 +35,7 @@ export interface Transaction extends Base {
 
 /** Modèle d'opération récurrente : génère de vraies transactions à chaque échéance. */
 export interface Recurring extends Base {
-  kind: TxKind
+  kind: TxKind | 'virement' // 'virement' : récurrence d'un virement interne (account_id → to_account_id)
   amount: number // CENTIMES, positif
   account_id: string
   category_id: string
@@ -45,6 +45,22 @@ export interface Recurring extends Base {
   end_date: string | null // dernière échéance possible (optionnel)
   active: boolean
   generated_until: string | null // date de la dernière échéance déjà générée
+  to_account_id?: string | null // virements : compte destinataire
+  to_amount?: number | null // virements : montant reçu (devise du compte destinataire)
+}
+
+/**
+ * Virement interne entre deux de MES comptes : ni revenu, ni dépense (jamais compté dans les budgets ni les statistiques).
+ * `amount` est dans la devise du compte débité, `to_amount` dans celle du compte crédité (égaux si même devise).
+ */
+export interface Transfer extends Base {
+  date: string
+  from_id: string
+  to_id: string
+  amount: number // CENTIMES
+  to_amount: number // CENTIMES
+  note: string
+  recurring_id?: string | null
 }
 
 /**
@@ -100,8 +116,8 @@ export interface PeaOp extends Base {
   note: string
 }
 
-export type Row = Account | Category | Transaction | Recurring | Budget | PeaPlan | PeaAsset | PeaOp
-export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'pea_plans' | 'pea_assets' | 'pea_ops'
+export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'pea_plans' | 'pea_assets' | 'pea_ops'
 
 // File d'attente des modifications à envoyer lors de la prochaine synchro
 export interface OutboxOp {
@@ -120,6 +136,7 @@ class AppDB extends Dexie {
   pea_ops!: Table<PeaOp, string>
   recurrings!: Table<Recurring, string>
   budgets!: Table<Budget, string>
+  transfers!: Table<Transfer, string>
   outbox!: Table<OutboxOp, string>
   constructor() {
     super('budget-app')
@@ -144,6 +161,8 @@ class AppDB extends Dexie {
       })
     // Version 4 : budgets mensuels
     this.version(4).stores({ budgets: 'id, from_month, updated_at' })
+    // Version 5 : virements internes
+    this.version(5).stores({ transfers: 'id, date, from_id, to_id, updated_at' })
   }
 }
 export const db = new AppDB()
