@@ -1,0 +1,126 @@
+import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import type { Status, Transaction } from './db'
+import { fmtDay, type Data } from './data'
+
+export type Tab = 'accueil' | 'transactions' | 'budgets' | 'patrimoine' | 'plus'
+
+/* ---------- mode confidentiel ---------- */
+
+export const Hidden = createContext(false)
+
+export function Money({ cents, currency, className = '' }: { cents: number; currency: string; className?: string }) {
+  const hidden = useContext(Hidden)
+  return (
+    <span className={className}>
+      {hidden ? '••••' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(cents / 100)}
+    </span>
+  )
+}
+
+/* ---------- styles partagés ---------- */
+
+export const cls = {
+  input:
+    'w-full rounded-xl bg-card2 px-3 py-3 text-ink placeholder:text-muted/60 outline-none focus:ring-2 focus:ring-accent',
+  primary: 'rounded-xl bg-accent px-4 py-3 font-medium text-white active:opacity-80',
+  ghost: 'rounded-xl bg-card2 px-4 py-3 font-medium text-ink active:opacity-80',
+  danger: 'rounded-xl bg-neg/15 px-4 py-3 font-medium text-neg active:opacity-80',
+  label: 'mb-1 block text-sm text-muted',
+}
+
+export const STATUS: Record<Status, string> = {
+  normal: 'Normal',
+  a_verifier: 'À vérifier',
+  a_rembourser: 'À rembourser',
+  remboursement_attendu: 'Remboursement attendu',
+}
+export const BADGE: Record<Status, string> = {
+  normal: '',
+  a_verifier: 'bg-amber-400/15 text-amber-300',
+  a_rembourser: 'bg-neg/15 text-neg',
+  remboursement_attendu: 'bg-accent/15 text-accent',
+}
+
+/* ---------- composants ---------- */
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`rounded-2xl bg-card p-4 ${className}`}>{children}</section>
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [onClose])
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button className="p-2 text-muted" onClick={onClose} aria-label="Fermer">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function Confirm({ title, message, onYes, onNo }: { title: string; message: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <Sheet title={title} onClose={onNo}>
+      <p className="mb-4 text-muted">{message}</p>
+      <div className="flex gap-2">
+        <button className={`${cls.danger} flex-1`} onClick={onYes}>Supprimer</button>
+        <button className={`${cls.ghost} flex-1`} onClick={onNo}>Annuler</button>
+      </div>
+    </Sheet>
+  )
+}
+
+const PATHS = {
+  home: 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  pie: 'M12 3v9h9a9 9 0 1 1-9-9z',
+  bank: 'M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  plus: 'M12 5v14M5 12h14',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  left: 'M15 18l-6-6 6-6',
+  right: 'M9 6l6 6-6 6',
+  search: 'M21 21l-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z',
+}
+export function Icon({ name, className = 'h-6 w-6' }: { name: keyof typeof PATHS; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3 : 1.8}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  )
+}
+
+export function TxRow({ t, d, showDate, onClick }: { t: Transaction; d: Data; showDate?: boolean; onClick: () => void }) {
+  const a = d.accById.get(t.account_id)
+  const catName = d.catById.get(t.category_id)?.name ?? '?'
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
+      <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: d.colorOf(t.category_id) }} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate">{t.note || catName}</div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>{showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}</span>
+          {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
+        </div>
+      </div>
+      <Money cents={t.amount} currency={a?.currency ?? 'EUR'} className="font-medium" />
+    </button>
+  )
+}
