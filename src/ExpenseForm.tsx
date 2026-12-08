@@ -1,31 +1,38 @@
 import { useState } from 'react'
 import { remove, save, uid, type Frequency, type Recurring, type Status, type Transaction, type TxKind } from './db'
 import { fromCents, toCents, today, type Data } from './data'
-import { FREQ, generateDue, lastOnOrBefore } from './recurring'
-import { cls, STATUS } from './ui'
+import { generateDue, lastOnOrBefore } from './recurring'
+import RecurrenceFields, { RepeatSwitch } from './RecurrenceFields'
+import TransferForm from './TransferForm'
+import { cls, KindToggle, STATUS } from './ui'
 
 /**
- * Formulaire unique pour : une dépense/un revenu ponctuel, ou une opération récurrente.
+ * Formulaire de dépense / revenu : ponctuel ou récurrent.
  *  - initial : transaction existante à modifier
  *  - rec     : récurrence existante à modifier
+ *  - dup     : transaction à dupliquer (champs préremplis, nouvelle opération datée d'aujourd'hui)
  *  - repeatDefault : ouvre directement en mode « récurrente »
+ * À la création, l'onglet « Virement » bascule sur TransferForm.
  */
-export default function ExpenseForm({ initial, rec, repeatDefault, d, onClose }: {
+export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClose, onDuplicate }: {
   initial: Transaction | null
   rec: Recurring | null
+  dup?: Transaction | null
   repeatDefault?: boolean
   d: Data
   onClose: () => void
+  onDuplicate?: (t: Transaction) => void
 }) {
   const { accounts, cats } = d
-  const base = initial ?? rec
+  const base = initial ?? rec ?? dup ?? null
   const catsOf = (k: TxKind) => cats.filter((c) => (c.kind ?? 'depense') === k)
+  const baseKind: TxKind = base && base.kind !== 'virement' ? base.kind : 'depense'
 
-  const [kind, setKind] = useState<TxKind>(base?.kind ?? 'depense')
+  const [kind, setKind] = useState<TxKind | 'virement'>(baseKind)
   const [amount, setAmount] = useState(base ? fromCents(base.amount) : '')
   const [date, setDate] = useState(initial?.date ?? rec?.start_date ?? today())
   const [accountId, setAccountId] = useState(base?.account_id ?? accounts[0].id)
-  const [categoryId, setCategoryId] = useState(base?.category_id ?? catsOf(kind)[0]?.id ?? '')
+  const [categoryId, setCategoryId] = useState(base?.category_id ?? catsOf(baseKind)[0]?.id ?? '')
   const [note, setNote] = useState(base?.note ?? '')
   const [status, setStatus] = useState<Status>(initial?.status ?? 'normal')
   const [repeat, setRepeat] = useState(!!rec || !!repeatDefault)
@@ -38,16 +45,20 @@ export default function ExpenseForm({ initial, rec, repeatDefault, d, onClose }:
   const canToggleRepeat = !initial && !rec
   const currency = accounts.find((a) => a.id === accountId)?.currency ?? 'EUR'
 
-  function changeKind(k: TxKind) {
+  function changeKind(k: TxKind | 'virement') {
     setKind(k)
-    if (!catsOf(k).some((c) => c.id === categoryId)) setCategoryId(catsOf(k)[0]?.id ?? '')
+    if (k !== 'virement' && !catsOf(k).some((c) => c.id === categoryId)) setCategoryId(catsOf(k)[0]?.id ?? '')
   }
+
+  if (kind === 'virement')
+    return <TransferForm initial={null} rec={null} repeatDefault={repeat} d={d} onClose={onClose} onKind={changeKind} />
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const cents = toCents(amount)
     if (!cents || cents <= 0) return setError('Saisis un montant valide.')
     if (!categoryId) return setError('Choisis une catégorie.')
+    const k = kind as TxKind
 
     if (repeat) {
       if (endDate && endDate < date) return setError('La date de fin est avant la première échéance.')
@@ -56,7 +67,7 @@ export default function ExpenseForm({ initial, rec, repeatDefault, d, onClose }:
       if (rec && !rec.active && active) generated = lastOnOrBefore(date, freq, today())
       await save('recurrings', {
         id: rec?.id ?? uid(), updated_at: 0, deleted_at: null,
-        kind, amount: cents, account_id: accountId, category_id: categoryId, note,
+        kind: k, amount: cents, account_id: accountId, category_id: categoryId, note,
         freq, start_date: date, end_date: endDate || null, active, generated_until: generated,
       })
       await generateDue(today())
@@ -65,7 +76,7 @@ export default function ExpenseForm({ initial, rec, repeatDefault, d, onClose }:
 
     await save('transactions', {
       id: initial?.id ?? uid(), updated_at: 0, deleted_at: null,
-      kind, amount: cents, date, account_id: accountId, category_id: categoryId, note, status,
+      kind: k, amount: cents, date, account_id: accountId, category_id: categoryId, note, status,
       recurring_id: initial?.recurring_id ?? null,
     })
     onClose()
@@ -79,14 +90,7 @@ export default function ExpenseForm({ initial, rec, repeatDefault, d, onClose }:
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="flex rounded-xl bg-card2 p-1">
-        {(['depense', 'revenu'] as const).map((k) => (
-          <button key={k} type="button" onClick={() => changeKind(k)}
-            className={`flex-1 rounded-lg py-2 text-sm font-medium ${kind === k ? 'bg-accent text-white' : 'text-muted'}`}>
-            {k === 'depense' ? 'Dépense' : 'Revenu'}
-          </button>
-        ))}
-      </div>
+      <KindToggle value={kind} onChange={changeKind} transfer={canToggleRepeat} />
 
       <div className="text-center">
         <input
@@ -138,42 +142,8 @@ export default function ExpenseForm({ initial, rec, repeatDefault, d, onClose }:
         </label>
       )}
 
-      {/* Récurrence */}
-      {canToggleRepeat && (
-        <button type="button" role="switch" aria-checked={repeat} onClick={() => setRepeat(!repeat)}
-          className="flex w-full items-center justify-between rounded-xl bg-card2 px-3 py-3 text-left">
-          <span>Répéter cette opération</span>
-          <span className={`flex h-6 w-11 items-center rounded-full p-0.5 ${repeat ? 'bg-accent' : 'bg-bg'}`}>
-            <span className={`h-5 w-5 rounded-full bg-white transition-transform ${repeat ? 'translate-x-5' : ''}`} />
-          </span>
-        </button>
-      )}
-
-      {repeat && (
-        <div className="space-y-3 rounded-xl bg-card2 p-3">
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(FREQ) as Frequency[]).map((f) => (
-              <button key={f} type="button" className={cls.chip(freq === f)} onClick={() => setFreq(f)}>{FREQ[f]}</button>
-            ))}
-          </div>
-          <label className="block">
-            <span className={cls.label}>Jusqu’au (optionnel)</span>
-            <input type="date" className={`${cls.input} !bg-card`} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-          </label>
-          {rec && (
-            <button type="button" role="switch" aria-checked={active} onClick={() => setActive(!active)}
-              className="flex w-full items-center justify-between py-1 text-left">
-              <span>Active</span>
-              <span className={`flex h-6 w-11 items-center rounded-full p-0.5 ${active ? 'bg-accent' : 'bg-bg'}`}>
-                <span className={`h-5 w-5 rounded-full bg-white transition-transform ${active ? 'translate-x-5' : ''}`} />
-              </span>
-            </button>
-          )}
-          <p className="text-xs text-muted">
-            Les échéances passées sont créées automatiquement, et les suivantes à chaque ouverture de l’appli.
-          </p>
-        </div>
-      )}
+      {canToggleRepeat && <RepeatSwitch on={repeat} onToggle={() => setRepeat(!repeat)} />}
+      {repeat && <RecurrenceFields freq={freq} setFreq={setFreq} endDate={endDate} setEndDate={setEndDate} editing={!!rec} active={active} setActive={setActive} />}
 
       {initial?.recurring_id && (
         <p className="text-xs text-muted">↻ Générée par une opération récurrente : seule cette échéance est modifiée.</p>
@@ -181,6 +151,7 @@ export default function ExpenseForm({ initial, rec, repeatDefault, d, onClose }:
 
       <div className="flex gap-2 pt-1">
         <button className={`${cls.primary} flex-1`} type="submit">Enregistrer</button>
+        {initial && onDuplicate && <button className={cls.ghost} type="button" onClick={() => onDuplicate(initial)}>Dupliquer</button>}
         {(initial || rec) && !confirmDel && <button className={cls.danger} type="button" onClick={() => setConfirmDel(true)}>Supprimer</button>}
         {(initial || rec) && confirmDel && <button className={cls.danger} type="button" onClick={del}>Confirmer ?</button>}
       </div>
