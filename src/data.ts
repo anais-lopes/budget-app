@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Account, type Budget, type Category, type Recurring, type Transaction } from './db'
+import { db, type Account, type Budget, type Category, type Recurring, type Transaction, type Transfer } from './db'
 
 /* ---------- dates & montants ---------- */
 
@@ -45,12 +45,14 @@ export function useData() {
   const tx = useRows<Transaction>(() => db.transactions.filter((t) => !t.deleted_at).toArray())
   const rec = useRows<Recurring>(() => db.recurrings.filter((r) => !r.deleted_at).toArray())
   const bud = useRows<Budget>(() => db.budgets.filter((b) => !b.deleted_at).toArray())
+  const trf = useRows<Transfer>(() => db.transfers.filter((t) => !t.deleted_at).toArray())
 
-  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined && bud !== undefined
+  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined && bud !== undefined && trf !== undefined
   const accounts = acc ?? EMPTY
   const cats = cat ?? EMPTY
   const recurrings = rec ?? EMPTY
   const budgets = bud ?? EMPTY
+  const transfers = trf ?? EMPTY
 
   // Ignore les dépenses dont le compte a été supprimé
   const txs = useMemo(() => {
@@ -62,7 +64,7 @@ export function useData() {
   const catById = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats])
   const colorOf = (id: string) => catById.get(id)?.color ?? '#5E7FA8'
 
-  return { loaded, accounts, cats, txs, recurrings, budgets, accById, catById, colorOf }
+  return { loaded, accounts, cats, txs, recurrings, budgets, transfers, accById, catById, colorOf }
 }
 export type Data = ReturnType<typeof useData>
 
@@ -72,16 +74,28 @@ export const isIncome = (t: Pick<Transaction, 'kind'>) => t.kind === 'revenu'
 /** Montant signé : + pour un revenu, - pour une dépense. */
 export const signed = (t: Transaction) => (isIncome(t) ? t.amount : -t.amount)
 
-export const balanceOf = (a: Account, txs: Transaction[]) =>
-  a.opening_balance + txs.filter((t) => t.account_id === a.id && t.date >= a.opening_date).reduce((s, t) => s + signed(t), 0)
+/** Solde d'un compte à une date (par défaut : aujourd'hui et au-delà) : départ + revenus - dépenses ± virements. */
+export function balanceOf(a: Account, txs: Transaction[], transfers: Transfer[], upTo = '9999-12-31') {
+  let b = a.opening_balance
+  for (const t of txs) if (t.account_id === a.id && t.date >= a.opening_date && t.date <= upTo) b += signed(t)
+  for (const x of transfers) {
+    if (x.date < a.opening_date || x.date > upTo) continue
+    if (x.from_id === a.id) b -= x.amount
+    if (x.to_id === a.id) b += x.to_amount
+  }
+  return b
+}
+
+/** Types de comptes comptés comme « investi » (le reste est « disponible »). */
+export const INVESTED: Account['type'][] = ['pea', 'titres', 'assurance_vie']
 
 /** Avoirs par devise : disponible (hors PEA) / investi (PEA). */
-export function assetsByCurrency(accounts: Account[], txs: Transaction[]) {
+export function assetsByCurrency(accounts: Account[], txs: Transaction[], transfers: Transfer[]) {
   const m = new Map<string, { dispo: number; investi: number }>()
   for (const a of accounts) {
     const e = m.get(a.currency) ?? { dispo: 0, investi: 0 }
-    if (a.type === 'pea') e.investi += balanceOf(a, txs)
-    else e.dispo += balanceOf(a, txs)
+    if (INVESTED.includes(a.type)) e.investi += balanceOf(a, txs, transfers)
+    else e.dispo += balanceOf(a, txs, transfers)
     m.set(a.currency, e)
   }
   return [...m.entries()]
@@ -95,4 +109,10 @@ export function sumByCurrency(list: Transaction[], accById: Map<string, Account>
     m.set(cur, (m.get(cur) ?? 0) + t.amount)
   }
   return [...m.entries()]
+}
+
+/** Libellé d'une récurrence (les virements n'ont pas de catégorie). */
+export function recLabel(r: Recurring, accById: Map<string, Account>, catById: Map<string, Category>) {
+  if (r.kind === 'virement') return r.note || `${accById.get(r.account_id)?.name ?? '?'} → ${accById.get(r.to_account_id ?? '')?.name ?? '?'}`
+  return r.note || catById.get(r.category_id)?.name || '?'
 }
