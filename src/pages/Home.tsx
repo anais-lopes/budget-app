@@ -1,14 +1,29 @@
 import { useMemo } from 'react'
 import type { Transaction } from '../db'
 import { assetsByCurrency, monthLabel, shiftMonth, sumByCurrency, today, type Data } from '../data'
+import type { PeaData } from '../peaData'
+import { summarize, fmtPct } from '../pea'
 import { Card, Money, STATUS, BADGE, TxRow, type Tab } from '../ui'
 
-export default function Home({ d, onEdit, goTo }: { d: Data; onEdit: (t: Transaction) => void; goTo: (t: Tab) => void }) {
+export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEdit: (t: Transaction) => void; goTo: (t: Tab) => void }) {
   const { accounts, txs, accById, catById, colorOf } = d
   const month = today().slice(0, 7)
   const prev = shiftMonth(month, -1)
 
-  const assets = useMemo(() => assetsByCurrency(accounts, txs), [accounts, txs])
+  const pea = useMemo(() => p.plans.map((pl) => summarize(pl, p.ops, p.assets)), [p.plans, p.ops, p.assets])
+  const peaValue = pea.reduce((s, x) => s + x.totalValue, 0)
+  const peaGain = pea.reduce((s, x) => s + x.globalGain, 0)
+  const peaBase = pea.reduce((s, x) => s + x.netContributed, 0)
+
+  const assets = useMemo(() => {
+    const m = new Map(assetsByCurrency(accounts, txs))
+    if (p.plans.length > 0) {
+      const e = m.get('EUR') ?? { dispo: 0, investi: 0 }
+      m.set('EUR', { ...e, investi: e.investi + peaValue })
+    }
+    return [...m.entries()]
+  }, [accounts, txs, p.plans.length, peaValue])
+
   const monthTxs = useMemo(() => txs.filter((t) => t.date.startsWith(month)), [txs, month])
   const spent = useMemo(() => sumByCurrency(monthTxs, accById), [monthTxs, accById])
   const prevSpent = useMemo(
@@ -43,7 +58,7 @@ export default function Home({ d, onEdit, goTo }: { d: Data; onEdit: (t: Transac
       <Card className="py-10 text-center">
         <p className="mb-1 text-lg font-medium">Bienvenue 👋</p>
         <p className="mb-4 text-muted">Commence par créer ton premier compte.</p>
-        <button className="rounded-xl bg-accent px-4 py-3 font-medium text-white" onClick={() => goTo('patrimoine')}>
+        <button className="rounded-xl bg-accent px-4 py-3 font-medium text-white" onClick={() => goTo('plus')}>
           Créer un compte
         </button>
       </Card>
@@ -64,6 +79,20 @@ export default function Home({ d, onEdit, goTo }: { d: Data; onEdit: (t: Transac
         ))}
       </Card>
 
+      {/* PEA */}
+      {p.plans.length > 0 && (
+        <button className="block w-full text-left" onClick={() => goTo('investir')}>
+          <Card className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-muted">PEA · plus-value globale</p>
+              <Money cents={peaGain} tone="gain" className="text-xl font-semibold" />
+              {peaBase > 0 && <span className="ml-2 text-sm text-muted">{fmtPct(peaGain / peaBase)}</span>}
+            </div>
+            <Money cents={peaValue} className="text-lg" />
+          </Card>
+        </button>
+      )}
+
       {/* Dépenses du mois */}
       <Card>
         <p className="text-sm capitalize text-muted">Dépenses · {monthLabel(month)}</p>
@@ -73,7 +102,7 @@ export default function Home({ d, onEdit, goTo }: { d: Data; onEdit: (t: Transac
           const pct = before ? Math.round(((total - before) / before) * 100) : null
           return (
             <div key={cur} className="mt-1 flex items-baseline justify-between">
-              <Money cents={total} currency={cur} className="text-2xl font-semibold" />
+              <Money cents={total} currency={cur} tone="expense" className="text-2xl font-semibold" />
               {pct !== null && (
                 <span className={`text-sm ${pct > 0 ? 'text-neg' : pct < 0 ? 'text-pos' : 'text-muted'}`}>
                   {pct > 0 ? '+' : ''}{pct} % vs mois préc.
