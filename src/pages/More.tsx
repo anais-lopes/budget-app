@@ -1,11 +1,14 @@
 import type { Data } from '../data'
 import { Card } from '../ui'
 import Accounts from './Accounts'
+import Categories from './Categories'
 
 export default function More({ d, hidden, setHidden }: { d: Data; hidden: boolean; setHidden: (v: boolean) => void }) {
   return (
     <div className="space-y-6">
       <Accounts d={d} />
+
+      <Categories d={d} />
 
       <Card>
         <button className="flex w-full items-center justify-between text-left" onClick={() => setHidden(!hidden)} role="switch" aria-checked={hidden}>
