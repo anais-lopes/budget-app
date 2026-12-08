@@ -154,11 +154,11 @@ export function TxRow({ t, d, showDate, onClick }: { t: Transaction; d: Data; sh
       <div className="min-w-0 flex-1">
         <div className="truncate">{t.note || catName}</div>
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>{showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}</span>
+          <span>{showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}</span>
           {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
         </div>
       </div>
-      <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone="expense" className="font-medium" />
+      <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={t.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
     </button>
   )
 }
