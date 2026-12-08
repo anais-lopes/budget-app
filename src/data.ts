@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Account, type Category, type Recurring, type Transaction } from './db'
+import { db, type Account, type Budget, type Category, type Recurring, type Transaction } from './db'
 
 /* ---------- dates & montants ---------- */
 
@@ -44,11 +44,13 @@ export function useData() {
   const cat = useRows<Category>(() => db.categories.filter((c) => !c.deleted_at).toArray())
   const tx = useRows<Transaction>(() => db.transactions.filter((t) => !t.deleted_at).toArray())
   const rec = useRows<Recurring>(() => db.recurrings.filter((r) => !r.deleted_at).toArray())
+  const bud = useRows<Budget>(() => db.budgets.filter((b) => !b.deleted_at).toArray())
 
-  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined
+  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined && bud !== undefined
   const accounts = acc ?? EMPTY
   const cats = cat ?? EMPTY
   const recurrings = rec ?? EMPTY
+  const budgets = bud ?? EMPTY
 
   // Ignore les dépenses dont le compte a été supprimé
   const txs = useMemo(() => {
@@ -60,7 +62,7 @@ export function useData() {
   const catById = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats])
   const colorOf = (id: string) => catById.get(id)?.color ?? '#5E7FA8'
 
-  return { loaded, accounts, cats, txs, recurrings, accById, catById, colorOf }
+  return { loaded, accounts, cats, txs, recurrings, budgets, accById, catById, colorOf }
 }
 export type Data = ReturnType<typeof useData>
 
