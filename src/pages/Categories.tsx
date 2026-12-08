@@ -1,37 +1,55 @@
 import { useState } from 'react'
-import { remove, save, uid, type Category } from '../db'
+import { remove, save, uid, type Category, type TxKind } from '../db'
 import { PALETTE, type Data } from '../data'
 import { Card, cls, Sheet } from '../ui'
 
+type Editing = { cat: Category | null; kind: TxKind }
+
 export default function Categories({ d }: { d: Data }) {
-  const [editing, setEditing] = useState<Category | 'new' | null>(null)
-  const count = (id: string) => d.txs.filter((t) => t.category_id === id).length
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const count = (id: string) =>
+    d.txs.filter((t) => t.category_id === id).length + d.recurrings.filter((r) => r.category_id === id).length
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Catégories de dépenses</h2>
-        <button className="text-sm text-accent" onClick={() => setEditing('new')}>+ Nouvelle</button>
-      </div>
-      <Card className="divide-y divide-white/5 !py-1">
-        {d.cats.map((c) => (
-          <button key={c.id} onClick={() => setEditing(c)} className="flex w-full items-center gap-3 py-3 text-left">
-            <span className="h-4 w-4 rounded-full" style={{ background: c.color }} />
-            <span className="flex-1">{c.name}</span>
-            <span className="text-xs text-muted">{count(c.id)} dépense{count(c.id) > 1 ? 's' : ''}</span>
-          </button>
-        ))}
-      </Card>
+    <div className="space-y-5">
+      {(['depense', 'revenu'] as const).map((kind) => {
+        const list = d.cats.filter((c) => (c.kind ?? 'depense') === kind)
+        return (
+          <div key={kind} className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{kind === 'depense' ? 'Catégories de dépenses' : 'Catégories de revenus'}</h2>
+              <button className="text-sm text-accent" onClick={() => setEditing({ cat: null, kind })}>+ Nouvelle</button>
+            </div>
+            <Card className="divide-y divide-white/5 !py-1">
+              {list.map((c) => (
+                <button key={c.id} onClick={() => setEditing({ cat: c, kind })} className="flex w-full items-center gap-3 py-3 text-left">
+                  <span className="h-4 w-4 rounded-full" style={{ background: c.color }} />
+                  <span className="flex-1">{c.name}</span>
+                  <span className="text-xs text-muted">{count(c.id)} opération{count(c.id) > 1 ? 's' : ''}</span>
+                </button>
+              ))}
+            </Card>
+          </div>
+        )
+      })}
       {editing && (
-        <Sheet title={editing === 'new' ? 'Nouvelle catégorie' : 'Modifier la catégorie'} onClose={() => setEditing(null)}>
-          <CategoryForm initial={editing === 'new' ? null : editing} used={editing === 'new' ? 0 : count(editing.id)} nextColor={PALETTE[d.cats.length % PALETTE.length]} onClose={() => setEditing(null)} />
+        <Sheet title={editing.cat ? 'Modifier la catégorie' : 'Nouvelle catégorie'} onClose={() => setEditing(null)}>
+          <CategoryForm
+            initial={editing.cat}
+            kind={editing.kind}
+            used={editing.cat ? count(editing.cat.id) : 0}
+            nextColor={PALETTE[d.cats.length % PALETTE.length]}
+            onClose={() => setEditing(null)}
+          />
         </Sheet>
       )}
     </div>
   )
 }
 
-function CategoryForm({ initial, used, nextColor, onClose }: { initial: Category | null; used: number; nextColor: string; onClose: () => void }) {
+function CategoryForm({ initial, kind, used, nextColor, onClose }: {
+  initial: Category | null; kind: TxKind; used: number; nextColor: string; onClose: () => void
+}) {
   const [name, setName] = useState(initial?.name ?? '')
   const [color, setColor] = useState(initial?.color ?? nextColor)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -40,7 +58,7 @@ function CategoryForm({ initial, used, nextColor, onClose }: { initial: Category
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) return setError('Donne un nom à la catégorie.')
-    await save('categories', { id: initial?.id ?? uid(), updated_at: 0, deleted_at: null, name: name.trim(), color })
+    await save('categories', { id: initial?.id ?? uid(), updated_at: 0, deleted_at: null, name: name.trim(), color, kind: initial?.kind ?? kind })
     onClose()
   }
 
@@ -64,7 +82,7 @@ function CategoryForm({ initial, used, nextColor, onClose }: { initial: Category
       </div>
 
       {error && <p className="text-sm text-neg">{error}</p>}
-      {initial && used > 0 && <p className="text-xs text-muted">{used} dépense(s) utilisent cette catégorie : elle ne peut pas être supprimée.</p>}
+      {initial && used > 0 && <p className="text-xs text-muted">{used} opération(s) utilisent cette catégorie : elle ne peut pas être supprimée.</p>}
 
       <div className="flex gap-2">
         <button className={`${cls.primary} flex-1`} type="submit">Enregistrer</button>
