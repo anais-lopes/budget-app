@@ -1,77 +1,86 @@
-import { useMemo } from 'react'
-import type { Recurring } from '../db'
-import { fmtDay, today, type Data } from '../data'
-import { FREQ, monthlyEquivalent, nextAfter } from '../recurring'
-import { Card, Money } from '../ui'
+/**
+ * Opérations récurrentes.
+ * Une récurrence est un MODÈLE ; à chaque échéance échue, une vraie transaction est créée.
+ * L'identifiant de la transaction est déterministe (`<id récurrence>_<date>`) : régénérer ne crée jamais de doublon,
+ * et une échéance supprimée à la main ne revient pas.
+ */
+import { db, save, type Frequency, type Recurring } from './db'
 
-export default function Recurrings({ d, onEdit, onNew }: { d: Data; onEdit: (r: Recurring) => void; onNew: () => void }) {
-  const on = today()
+export const FREQ: Record<Frequency, string> = {
+  hebdo: 'Chaque semaine', mensuel: 'Chaque mois', trimestriel: 'Chaque trimestre', annuel: 'Chaque année',
+}
+const PER_MONTH: Record<Frequency, number> = { hebdo: 52 / 12, mensuel: 1, trimestriel: 1 / 3, annuel: 1 / 12 }
 
-  const rows = useMemo(
-    () => d.recurrings
-      .map((r) => ({ r, next: r.active ? nextAfter(r, on) : null }))
-      .sort((a, b) => Number(b.r.active) - Number(a.r.active) || (a.next ?? '9999').localeCompare(b.next ?? '9999')),
-    [d.recurrings, on],
-  )
+/** Équivalent mensuel d'une récurrence, en centimes. */
+export const monthlyEquivalent = (r: Pick<Recurring, 'amount' | 'freq'>) => Math.round(r.amount * PER_MONTH[r.freq])
 
-  const perMonth = useMemo(() => {
-    const m = new Map<string, { inc: number; exp: number }>()
-    for (const { r, next } of rows) {
-      if (!r.active || !next) continue
-      const cur = d.accById.get(r.account_id)?.currency ?? 'EUR'
-      const e = m.get(cur) ?? { inc: 0, exp: 0 }
-      if (r.kind === 'revenu') e.inc += monthlyEquivalent(r)
-      else e.exp += monthlyEquivalent(r)
-      m.set(cur, e)
+const pad = (n: number) => String(n).padStart(2, '0')
+const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+
+/** n-ième échéance (n = 0 → date de départ). Le jour du mois est conservé (31 → 28/29 en février, puis de nouveau 31). */
+export function occurrence(start: string, freq: Frequency, n: number): string {
+  const y = +start.slice(0, 4), m = +start.slice(5, 7), d = +start.slice(8, 10)
+  if (freq === 'hebdo') return iso(new Date(Date.UTC(y, m - 1, d + 7 * n)))
+  const step = freq === 'mensuel' ? 1 : freq === 'trimestriel' ? 3 : 12
+  const total = m - 1 + n * step
+  const ny = y + Math.floor(total / 12)
+  const nm = total % 12
+  const dim = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate()
+  return `${ny}-${pad(nm + 1)}-${pad(Math.min(d, dim))}`
+}
+
+type Sched = Pick<Recurring, 'start_date' | 'freq' | 'end_date'>
+const LIMIT = 6000
+
+/** Première échéance strictement après `after`, ou null si la récurrence est terminée. */
+export function nextAfter(r: Sched, after: string): string | null {
+  for (let n = 0; n < LIMIT; n++) {
+    const d = occurrence(r.start_date, r.freq, n)
+    if (r.end_date && d > r.end_date) return null
+    if (d > after) return d
+  }
+  return null
+}
+
+/** Dernière échéance à la date `on` ou avant. */
+export function lastOnOrBefore(start: string, freq: Frequency, on: string): string | null {
+  let last: string | null = null
+  for (let n = 0; n < LIMIT; n++) {
+    const d = occurrence(start, freq, n)
+    if (d > on) break
+    last = d
+  }
+  return last
+}
+
+let running: Promise<void> | null = null
+
+/** Crée les transactions de toutes les échéances arrivées à terme (rattrapage inclus). */
+export function generateDue(on: string): Promise<void> {
+  if (!running) running = run(on).finally(() => { running = null })
+  return running
+}
+
+async function run(on: string) {
+  const recs = await db.recurrings.filter((r) => !r.deleted_at && r.active).toArray()
+  for (const r of recs) {
+    const account = await db.accounts.get(r.account_id)
+    if (!account || account.deleted_at) continue
+    const stop = r.end_date && r.end_date < on ? r.end_date : on
+    let latest = r.generated_until
+    for (let n = 0; n < LIMIT; n++) {
+      const date = occurrence(r.start_date, r.freq, n)
+      if (date > stop) break
+      if (r.generated_until && date <= r.generated_until) continue
+      const id = `${r.id}_${date}`
+      if (!(await db.transactions.get(id))) {
+        await save('transactions', {
+          id, updated_at: 0, deleted_at: null, kind: r.kind, amount: r.amount, date,
+          account_id: r.account_id, category_id: r.category_id, note: r.note, status: 'normal', recurring_id: r.id,
+        })
+      }
+      latest = date
     }
-    return [...m.entries()]
-  }, [rows, d.accById])
-
-  return (
-    <div className="space-y-4">
-      <button className="w-full rounded-xl bg-accent px-4 py-3 font-medium text-white active:opacity-80" onClick={onNew}>
-        Nouvelle opération récurrente
-      </button>
-
-      {perMonth.length > 0 && (
-        <Card>
-          <p className="mb-2 text-sm text-muted">Par mois (estimation)</p>
-          {perMonth.map(([cur, t]) => (
-            <div key={cur} className="grid grid-cols-3 gap-2 text-sm">
-              <div><span className="text-muted">Revenus</span><br /><Money cents={t.inc} currency={cur} tone="gain" className="font-semibold" /></div>
-              <div><span className="text-muted">Dépenses</span><br /><Money cents={t.exp} currency={cur} tone="expense" className="font-semibold" /></div>
-              <div><span className="text-muted">Solde</span><br /><Money cents={t.inc - t.exp} currency={cur} tone="gain" className="font-semibold" /></div>
-            </div>
-          ))}
-        </Card>
-      )}
-
-      {rows.length === 0 && (
-        <Card className="text-center text-muted">
-          Aucune opération récurrente. Idéal pour un loyer, un salaire ou un abonnement.
-        </Card>
-      )}
-
-      {rows.length > 0 && (
-        <Card className="divide-y divide-white/5 !py-1">
-          {rows.map(({ r, next }) => {
-            const a = d.accById.get(r.account_id)
-            const finished = r.active && !next
-            return (
-              <button key={r.id} onClick={() => onEdit(r)} className={`flex w-full items-center gap-3 py-3 text-left ${r.active && !finished ? '' : 'opacity-60'}`}>
-                <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: d.colorOf(r.category_id) }} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate">{r.note || d.catById.get(r.category_id)?.name || '?'}</div>
-                  <div className="text-xs text-muted">
-                    {FREQ[r.freq]} · {!r.active ? 'en pause' : finished ? 'terminée' : `prochaine : ${fmtDay(next!)}`}
-                  </div>
-                </div>
-                <Money cents={r.amount} currency={a?.currency ?? 'EUR'} tone={r.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
-              </button>
-            )
-          })}
-        </Card>
-      )}
-    </div>
-  )
+    if (latest !== r.generated_until) await save('recurrings', { ...r, generated_until: latest })
+  }
 }
