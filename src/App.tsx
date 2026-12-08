@@ -42,10 +42,19 @@ export default function App() {
   }, [d.loaded])
 
   // Nombre d'alertes budget du mois en cours (point rouge sur l'onglet Budgets)
-  const alertCount = useMemo(
-    () => allAlerts({ cats: d.cats, txs: d.txs, accById: d.accById, budgets: d.budgets, recurrings: d.recurrings, month: today().slice(0, 7), on: today() }).length,
-    [d.cats, d.txs, d.accById, d.budgets, d.recurrings],
-  )
+    const alertCount = useMemo(() => {
+      if (!d.loaded) return 0
+    
+      return allAlerts({
+        cats: d.cats ?? [],
+        txs: d.txs ?? [],
+        accById: d.accById ?? {},
+        budgets: d.budgets ?? [],
+        recurrings: d.recurrings ?? [],
+        month: today().slice(0, 7),
+        on: today(),
+      }).length
+    }, [d.loaded, d.cats, d.txs, d.accById, d.budgets, d.recurrings])
 
   const editTx = (t: Transaction) => setForm({ tx: t, rec: null })
 
