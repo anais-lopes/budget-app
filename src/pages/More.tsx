@@ -1,8 +1,12 @@
+import type { Data } from '../data'
 import { Card } from '../ui'
+import Accounts from './Accounts'
 
-export default function More({ hidden, setHidden }: { hidden: boolean; setHidden: (v: boolean) => void }) {
+export default function More({ d, hidden, setHidden }: { d: Data; hidden: boolean; setHidden: (v: boolean) => void }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <Accounts d={d} />
+
       <Card>
         <button className="flex w-full items-center justify-between text-left" onClick={() => setHidden(!hidden)} role="switch" aria-checked={hidden}>
           <div>
@@ -14,6 +18,7 @@ export default function More({ hidden, setHidden }: { hidden: boolean; setHidden
           </span>
         </button>
       </Card>
+
       <Card>
         <p className="mb-2 text-sm text-muted">Bientôt</p>
         <ul className="space-y-1 text-sm">
@@ -23,7 +28,7 @@ export default function More({ hidden, setHidden }: { hidden: boolean; setHidden
           <li>Synchronisation Google Drive</li>
         </ul>
       </Card>
-      <p className="text-center text-xs text-muted">Mes finances · v0.2 · données stockées sur cet appareil</p>
+      <p className="text-center text-xs text-muted">Mes finances · v0.3 · données stockées sur cet appareil</p>
     </div>
   )
 }
