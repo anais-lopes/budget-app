@@ -55,6 +55,13 @@ export const cls = {
     `rounded-full px-3 py-2 text-sm ${on ? 'bg-accent text-white' : 'bg-card2 text-muted'}`,
 }
 
+/** Niveau d'un budget : ok (bleu), warn (limite proche), over (dépassé). */
+export const LEVEL: Record<'ok' | 'warn' | 'over', { bar: string; text: string }> = {
+  ok: { bar: 'bg-accent', text: '' },
+  warn: { bar: 'bg-amber-400', text: 'text-amber-300' },
+  over: { bar: 'bg-neg', text: 'text-neg' },
+}
+
 export const STATUS: Record<Status, string> = {
   normal: 'Normal',
   a_verifier: 'À vérifier',
