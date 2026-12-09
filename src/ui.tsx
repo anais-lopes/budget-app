@@ -1,48 +1,239 @@
-import { createContext, useContext, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Status, Transaction, Transfer } from './db'
+import { fmtDay, type Data } from './data'
+import { fmtPrice } from './pea'
+import SwipeRow from './components/SwipeRow'
+
+export type Tab = 'accueil' | 'transactions' | 'budgets' | 'investir' | 'plus'
+
+/* ---------- mode confidentiel ---------- */
 
 export const Hidden = createContext(false)
 
-export function Money({ cents, currency }: { cents: number; currency: string }) {
+/**
+ * tone :
+ *  - 'expense' : dépense (valeur positive en base) → affichée avec un "−" et en rouge
+ *  - 'gain'    : valeur signée → "+" vert / "−" rouge
+ *  - 'signed'  : valeur signée → "+" / "−" sans couleur
+ */
+export function Money({ cents, currency = 'EUR', className = '', tone }: {
+  cents: number
+  currency?: string
+  className?: string
+  tone?: 'expense' | 'gain' | 'signed'
+}) {
   const hidden = useContext(Hidden)
-  if (hidden) return <span>••••</span>
-  return <span>{new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(cents / 100)}</span>
+  const value = tone === 'expense' ? 0 - cents : cents
+  const color =
+    tone === 'expense' ? 'text-neg'
+    : tone === 'gain' ? (cents > 0 ? 'text-pos' : cents < 0 ? 'text-neg' : '')
+    : ''
+  const text = hidden
+    ? '••••'
+    : new Intl.NumberFormat('fr-FR', {
+        style: 'currency', currency,
+        signDisplay: tone === 'gain' || tone === 'signed' ? 'exceptZero' : 'auto',
+      }).format(value / 100)
+  return <span className={`${color} ${className}`}>{text}</span>
 }
 
-export const input = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 dark:border-stone-600 dark:bg-[#1c2d26]'
-export const btn = 'rounded-md px-3 py-2 font-medium'
-export const primary = `${btn} bg-emerald-700 text-white hover:bg-emerald-800`
-export const ghost = `${btn} border border-stone-300 dark:border-stone-600`
+/** Cours unitaire (4 décimales), masqué en mode confidentiel. */
+export function Price({ e4, className = '' }: { e4: number; className?: string }) {
+  const hidden = useContext(Hidden)
+  return <span className={className}>{hidden ? '••••' : fmtPrice(e4)}</span>
+}
 
-export const today = () => new Date().toISOString().slice(0, 10)
-export const num = (s: string) => parseFloat(s.replace(',', '.'))
-export const toCents = (s: string) => Math.round(num(s) * 100)
-export const fromCents = (c: number) => (c / 100).toString()
 
-/** Bandeau « Annuler » affiché quelques secondes après une suppression. */
-export function useUndo() {
+/* ---------- « Annuler » après une suppression par swipe ---------- */
+
+type Offer = (label: string, undo: () => Promise<void>) => void
+const UndoCtx = createContext<Offer>(() => {})
+export const useUndo = () => useContext(UndoCtx)
+
+/** À placer une fois dans App : affiche un bandeau « Annuler » pendant 6 secondes. */
+export function UndoProvider({ children }: { children: ReactNode }) {
   const [item, setItem] = useState<{ label: string; undo: () => Promise<void> } | null>(null)
   const timer = useRef<number | undefined>(undefined)
-
-  const offer = (label: string, undo: () => Promise<void>) => {
+  const offer: Offer = (label, undo) => {
     setItem({ label, undo })
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setItem(null), 6000)
   }
+  return (
+    <UndoCtx.Provider value={offer}>
+      {children}
+      {item && (
+        <div className="fixed inset-x-4 bottom-[calc(100px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg items-center justify-between rounded-xl bg-card2 px-4 py-3 shadow-lg">
+          <span>{item.label}</span>
+          <button className="font-semibold text-accent" onClick={async () => { await item.undo(); setItem(null) }}>Annuler</button>
+        </div>
+      )}
+    </UndoCtx.Provider>
+  )
+}
 
-  const bar = item && (
-    <div className="fixed inset-x-4 bottom-4 z-10 mx-auto flex max-w-2xl items-center justify-between rounded-md bg-stone-900 px-4 py-3 text-white shadow-lg dark:bg-stone-100 dark:text-stone-900">
-      <span>{item.label}</span>
-      <button
-        className="font-semibold underline"
-        onClick={async () => {
-          await item.undo()
-          setItem(null)
-        }}
-      >
-        Annuler
-      </button>
+/* ---------- styles partagés ---------- */
+
+export const cls = {
+  input:
+    'w-full rounded-xl bg-card2 px-3 py-3 text-ink placeholder:text-muted/60 outline-none focus:ring-2 focus:ring-accent',
+  primary: 'rounded-xl bg-accent px-4 py-3 font-medium text-bg active:opacity-80',
+  ghost: 'rounded-xl bg-card2 px-4 py-3 font-medium text-ink active:opacity-80',
+  danger: 'rounded-xl bg-neg/15 px-4 py-3 font-medium text-neg active:opacity-80',
+  label: 'mb-1 block text-sm text-muted',
+  chip: (on: boolean) =>
+    `rounded-full px-3 py-2 text-sm ${on ? 'bg-accent text-bg' : 'bg-card2 text-muted'}`,
+}
+
+/** Niveau d'un budget : ok (bleu), warn (limite proche), over (dépassé). */
+export const LEVEL: Record<'ok' | 'warn' | 'over', { bar: string; text: string }> = {
+  ok: { bar: 'bg-accent', text: '' },
+  warn: { bar: 'bg-amber-400', text: 'text-amber-300' },
+  over: { bar: 'bg-neg', text: 'text-neg' },
+}
+
+export const STATUS: Record<Status, string> = {
+  normal: 'Normal',
+  a_verifier: 'À vérifier',
+  a_rembourser: 'À rembourser',
+  remboursement_attendu: 'Remboursement attendu',
+}
+export const BADGE: Record<Status, string> = {
+  normal: '',
+  a_verifier: 'bg-amber-400/15 text-amber-300',
+  a_rembourser: 'bg-neg/15 text-neg',
+  remboursement_attendu: 'bg-accent/15 text-accent',
+}
+
+/* ---------- composants ---------- */
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`rounded-2xl bg-card p-4 ${className}`}>{children}</section>
+}
+
+/** Ligne "libellé ........ valeur". */
+export function Row({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-3 py-1.5 ${className}`}>
+      <span className="text-sm text-muted">{label}</span>
+      <span className="text-right">{children}</span>
     </div>
   )
+}
 
-  return { offer, bar }
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [onClose])
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button className="p-2 text-muted" onClick={onClose} aria-label="Fermer">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function Confirm({ title, message, onYes, onNo }: { title: string; message: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <Sheet title={title} onClose={onNo}>
+      <p className="mb-4 text-muted">{message}</p>
+      <div className="flex gap-2">
+        <button className={`${cls.danger} flex-1`} onClick={onYes}>Supprimer</button>
+        <button className={`${cls.ghost} flex-1`} onClick={onNo}>Annuler</button>
+      </div>
+    </Sheet>
+  )
+}
+
+const PATHS = {
+  home: 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  pie: 'M12 3v9h9a9 9 0 1 1-9-9z',
+  trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  plus: 'M12 5v14M5 12h14',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  left: 'M15 18l-6-6 6-6',
+  right: 'M9 6l6 6-6 6',
+  search: 'M21 21l-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z',
+  sliders: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+}
+export function Icon({ name, className = 'h-6 w-6' }: { name: keyof typeof PATHS; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3 : 1.8}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  )
+}
+
+export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d: Data; showDate?: boolean; onClick: () => void; onSwipe?: () => void }) {
+  const a = d.accById.get(t.account_id)
+  const catName = d.catById.get(t.category_id)?.name ?? '?'
+  const row = (
+    <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
+      <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: d.colorOf(t.category_id) }} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate">{t.note || catName}</div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>{showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}</span>
+          {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
+        </div>
+      </div>
+      <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={t.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
+    </button>
+  )
+  return onSwipe ? <SwipeRow onSwipe={onSwipe}>{row}</SwipeRow> : row
+}
+
+/** Sélecteur Dépense / Revenu (/ Virement quand on crée une nouvelle opération). */
+export function KindToggle({ value, onChange, transfer }: {
+  value: 'depense' | 'revenu' | 'virement'
+  onChange: (k: 'depense' | 'revenu' | 'virement') => void
+  transfer: boolean
+}) {
+  const items: ['depense' | 'revenu' | 'virement', string][] = [['depense', 'Dépense'], ['revenu', 'Revenu'], ...(transfer ? [['virement', 'Virement'] as ['virement', string]] : [])]
+  return (
+    <div className="flex rounded-xl bg-card2 p-1">
+      {items.map(([k, label]) => (
+        <button key={k} type="button" onClick={() => onChange(k)}
+          className={`flex-1 rounded-lg py-2 text-sm font-medium ${value === k ? 'bg-accent text-bg' : 'text-muted'}`}>{label}</button>
+      ))}
+    </div>
+  )
+}
+
+export function TransferRow({ t, d, onClick, onSwipe }: { t: Transfer; d: Data; onClick: () => void; onSwipe?: () => void }) {
+  const from = d.accById.get(t.from_id)
+  const to = d.accById.get(t.to_id)
+  const cross = !!from && !!to && from.currency !== to.currency
+  const row = (
+    <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
+      <span className="h-9 w-1 shrink-0 rounded-full bg-muted/50" />
+      <div className="min-w-0 flex-1">
+        <div className="truncate">⇄ {from?.name ?? '?'} → {to?.name ?? '?'}</div>
+        <div className="mt-0.5 text-xs text-muted">Virement{t.note ? ` · ${t.note}` : ''}{t.recurring_id ? ' · ↻' : ''}</div>
+      </div>
+      <div className="text-right">
+        <Money cents={t.amount} currency={from?.currency ?? 'EUR'} className="font-medium" />
+        {cross && <div className="text-xs text-muted">→ <Money cents={t.to_amount} currency={to!.currency} /></div>}
+      </div>
+    </button>
+  )
+  return onSwipe ? <SwipeRow onSwipe={onSwipe}>{row}</SwipeRow> : row
 }
