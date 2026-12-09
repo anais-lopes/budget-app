@@ -53,7 +53,7 @@ export default function Simulator({ p, plan, s }: { p: PeaData; plan: PeaPlan; s
         </label>
         {assetId === 'free' && (
           <label className="flex items-center gap-3">
-            <input type="checkbox" className="h-5 w-5 accent-[#3985D6]" checked={freeTtf} onChange={(e) => setFreeTtf(e.target.checked)} />
+            <input type="checkbox" className="h-5 w-5 accent-accent" checked={freeTtf} onChange={(e) => setFreeTtf(e.target.checked)} />
             <span className="text-sm">Soumis à la TTF (action française &gt; 1 Md€)</span>
           </label>
         )}
