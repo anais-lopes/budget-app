@@ -78,6 +78,7 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
       id: initial?.id ?? uid(), updated_at: 0, deleted_at: null,
       kind: k, amount: cents, date, account_id: accountId, category_id: categoryId, note, status,
       recurring_id: initial?.recurring_id ?? null,
+      pointed: initial?.pointed ?? false,
     })
     onClose()
   }
