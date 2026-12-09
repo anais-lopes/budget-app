@@ -12,6 +12,7 @@ import Invest from './pages/Invest'
 import Budgets from './pages/Budgets'
 import More from './pages/More'
 import TransferForm from './TransferForm'
+import BottomNav from './BottomNav'
 
 type FormState = { tx: Transaction | null; rec: Recurring | null; repeat?: boolean }
 
@@ -62,18 +63,6 @@ export default function App() {
 
   const add = () => (d.accounts.length === 0 ? setTab('plus') : setForm({ tx: null, rec: null }))
 
-  const NavItem = ({ t }: { t: (typeof TABS)[number] }) => (
-    <button
-      onClick={() => setTab(t.id)}
-      aria-current={tab === t.id ? 'page' : undefined}
-      className={`relative flex flex-col items-center gap-0.5 py-1 text-[11px] ${tab === t.id ? 'text-accent' : 'text-muted'}`}
-    >
-      <Icon name={t.icon} />
-      {t.id === 'budgets' && alertCount > 0 && <span className="absolute right-3 top-0.5 h-2 w-2 rounded-full bg-neg" />}
-      {t.label}
-    </button>
-  )
-
   return (
     <Hidden.Provider value={hidden}>
       <div className="mx-auto max-w-2xl px-4 pb-32 pt-[calc(1rem+env(safe-area-inset-top))]">
@@ -82,9 +71,15 @@ export default function App() {
             <p className="text-xs uppercase tracking-wider text-muted">Mes finances</p>
             <h1 className="text-2xl font-semibold">{TABS.find((t) => t.id === tab)!.label}</h1>
           </div>
-          <button className="rounded-full bg-card p-3 text-muted" onClick={() => setHidden(!hidden)} aria-label="Mode confidentiel">
-            <Icon name={hidden ? 'eyeoff' : 'eye'} className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button className="rounded-full bg-card p-3 text-muted" onClick={() => setHidden(!hidden)} aria-label="Mode confidentiel">
+              <Icon name={hidden ? 'eyeoff' : 'eye'} className="h-5 w-5" />
+            </button>
+            <button className={`rounded-full bg-card p-3 ${tab === 'plus' ? 'text-ink' : 'text-muted'}`} onClick={() => setTab('plus')}
+              aria-label="Plus" aria-current={tab === 'plus' ? 'page' : undefined}>
+              <Icon name="more" className="h-5 w-5" />
+            </button>
+          </div>
         </header>
 
         {!d.loaded ? null : tab === 'accueil' ? (
@@ -100,21 +95,7 @@ export default function App() {
         )}
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/5 bg-bg/95 pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid max-w-2xl grid-cols-6 items-center px-2 py-2">
-          <NavItem t={TABS[0]} />
-          <NavItem t={TABS[1]} />
-          <div className="flex justify-center">
-            <button onClick={add} aria-label="Ajouter une opération"
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-white active:opacity-80">
-              <Icon name="plus" className="h-6 w-6" />
-            </button>
-          </div>
-          <NavItem t={TABS[2]} />
-          <NavItem t={TABS[3]} />
-          <NavItem t={TABS[4]} />
-        </div>
-      </nav>
+      <BottomNav tab={tab} onTab={setTab} onAdd={add} alertCount={alertCount} />
 
       {form && (
         <Sheet
