@@ -1,14 +1,20 @@
 import { useMemo } from 'react'
-import type { PeaOp, PeaPlan } from '../../db'
+import { remove, save, type PeaOp, type PeaPlan } from '../../db'
 import type { PeaData } from '../../peaData'
 import { cashEffect, fmtDate, fmtQty, KINDS } from '../../pea'
-import { Card, Money, Price } from '../../ui'
+import { Card, Money, Price, useUndo } from '../../ui'
+import SwipeRow from '../../components/SwipeRow'
 
 export default function Operations({ p, plan, onEdit }: { p: PeaData; plan: PeaPlan; onEdit: (o: PeaOp | 'new') => void }) {
   const list = useMemo(
     () => p.ops.filter((o) => o.plan_id === plan.id).sort((a, b) => b.date.localeCompare(a.date) || b.updated_at - a.updated_at),
     [p.ops, plan.id],
   )
+  const undo = useUndo()
+  async function del(o: PeaOp) {
+    await remove('pea_ops', o)
+    undo('Opération supprimée', () => save('pea_ops', { ...o, deleted_at: null }))
+  }
   const assetName = (id: string | null) => p.assets.find((a) => a.id === id)?.name ?? '?'
 
   return (
@@ -23,7 +29,8 @@ export default function Operations({ p, plan, onEdit }: { p: PeaData; plan: PeaP
           {list.map((o) => {
             const trade = o.kind === 'achat' || o.kind === 'vente'
             return (
-              <button key={o.id} onClick={() => onEdit(o)} className="flex w-full items-center justify-between gap-3 py-3 text-left">
+              <SwipeRow key={o.id} onSwipe={() => del(o)}>
+              <button onClick={() => onEdit(o)} className="flex w-full items-center justify-between gap-3 py-3 text-left">
                 <div className="min-w-0">
                   <div className="truncate">{KINDS[o.kind]}{trade ? ` · ${assetName(o.asset_id)}` : o.note ? ` · ${o.note}` : ''}</div>
                   <div className="text-xs text-muted">
@@ -33,6 +40,7 @@ export default function Operations({ p, plan, onEdit }: { p: PeaData; plan: PeaP
                 </div>
                 <Money cents={cashEffect(o)} tone="signed" className="shrink-0 font-medium" />
               </button>
+              </SwipeRow>
             )
           })}
         </Card>
