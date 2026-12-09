@@ -1,0 +1,126 @@
+/* src/theme.css — thème Indigo et violet. À importer une fois dans main.tsx : import './theme.css' */
+:root {
+  --bg: #121026;
+  --card: #1d1a3a;
+  --card-strong: #6d4ae0;
+  --accent: #a78bfa;
+  --text: #f4f2ff;
+  --text-2: #b4afd6;
+  --on-accent: #121026;
+  --radius-card: 22px;
+  --radius-pill: 28px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Manrope', system-ui, sans-serif;
+}
+
+/* Ajouter dans index.html :
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet"> */
+
+/* ---------- Barre du bas ---------- */
+.bottom-nav {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  height: 72px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+  background: var(--card);
+  border-radius: 36px;
+}
+.nav-btn {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.nav-btn[aria-current='page'] { color: var(--text); }
+.nav-add {
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* ---------- Recherche de valeur ---------- */
+.sec-search { display: flex; flex-direction: column; gap: 18px; }
+.sec-label { font-size: 13px; color: var(--text-2); }
+.sec-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 18px;
+  background: var(--card);
+  border-radius: 20px;
+}
+.sec-field input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px minimum : évite le zoom automatique sur iPhone */
+}
+.sec-count { font-size: 12px; color: var(--text-2); }
+.sec-list { display: flex; flex-direction: column; gap: 8px; }
+.sec-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  text-align: left;
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.sec-item-name { font-size: 14px; font-weight: 600; }
+.sec-item-kind { font-size: 12px; color: var(--text-2); }
+.sec-ticker {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 10px;
+  padding: 5px 9px;
+}
+.sec-picked {
+  background: var(--card-strong);
+  border-radius: var(--radius-card);
+  padding: 18px;
+}
+.sec-empty {
+  background: var(--card);
+  border-radius: 18px;
+  padding: 18px;
+  font-size: 14px;
+  color: var(--text-2);
+}
