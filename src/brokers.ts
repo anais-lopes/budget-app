@@ -8,6 +8,7 @@ import type { FeeGrid } from './db'
 export interface Broker {
   id: string
   name: string
+  short: string // nom court, utilisé pour regrouper les comptes par banque
   plan: string
   match: RegExp // sert à deviner le courtier d'après le nom du PEA
   grid: FeeGrid
@@ -20,6 +21,7 @@ export const BROKERS: Broker[] = [
   {
     id: 'boursorama',
     name: 'BoursoBank (Boursorama)',
+    short: 'Boursorama',
     plan: 'offre Découverte : 1,99 € jusqu’à 500 €, puis 0,60 %',
     match: /bourso/i,
     grid: { fixed: 0, pct_bp: 60, min: 199, max: 0, tier_up_to: 50_000, tier_fee: 199 },
@@ -27,6 +29,7 @@ export const BROKERS: Broker[] = [
   {
     id: 'traderepublic',
     name: 'Trade Republic',
+    short: 'Trade Republic',
     plan: '1 € par ordre',
     match: /trade\s*republic/i,
     grid: { fixed: 100, pct_bp: 0, min: 0, max: 0 },
@@ -34,6 +37,7 @@ export const BROKERS: Broker[] = [
   {
     id: 'fortuneo',
     name: 'Fortuneo',
+    short: 'Fortuneo',
     plan: 'offre Starter : 0,35 %',
     match: /fortuneo/i,
     grid: { fixed: 0, pct_bp: 35, min: 35, max: 0 },
