@@ -29,7 +29,7 @@ export default function Recurrings({ d, onEdit, onNew }: { d: Data; onEdit: (r: 
 
   return (
     <div className="space-y-4">
-      <button className="w-full rounded-xl bg-accent px-4 py-3 font-medium text-white active:opacity-80" onClick={onNew}>
+      <button className="w-full rounded-xl bg-accent px-4 py-3 font-medium text-bg active:opacity-80" onClick={onNew}>
         Nouvelle opération récurrente
       </button>
 
