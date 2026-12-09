@@ -4,6 +4,7 @@ import { fromCents, toCents, today } from '../../data'
 import type { PeaData } from '../../peaData'
 import { feeFor, fromE4, gross, heldQty, KINDS, num, toE4, ttfFor } from '../../pea'
 import { cls, Money } from '../../ui'
+import SecuritySuggest from '../../SecuritySuggest'
 
 const KIND_LIST: PeaOpKind[] = ['versement', 'achat', 'vente', 'dividende', 'retrait', 'frais']
 
@@ -103,9 +104,10 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
           {isNew && (
             <div className="space-y-3 rounded-xl bg-card2 p-3">
               <input className={cls.input} placeholder="Nom (ex : Amundi MSCI World)" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              <SecuritySuggest query={newName} onPick={(s) => { setNewName(s.name); setNewSymbol(s.ticker) }} />
               <input className={cls.input} placeholder="Ticker ou ISIN (optionnel)" value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} />
               <label className="flex items-center gap-3">
-                <input type="checkbox" className="h-5 w-5 accent-[#3985D6]" checked={newTtf} onChange={(e) => setNewTtf(e.target.checked)} />
+                <input type="checkbox" className="h-5 w-5 accent-accent" checked={newTtf} onChange={(e) => setNewTtf(e.target.checked)} />
                 <span className="text-sm">Soumis à la TTF (action française &gt; 1 Md€)</span>
               </label>
             </div>
