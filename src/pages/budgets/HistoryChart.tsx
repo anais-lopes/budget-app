@@ -17,7 +17,7 @@ export default function HistoryChart({ data }: { data: { month: string; spent: n
         return (
           <g key={d.month}>
             <rect x={x} y={y(d.spent)} width={bw} height={Math.max(1, base - y(d.spent))} rx="3"
-              fill={over ? '#E16D75' : '#3985D6'} opacity={last ? 1 : 0.65} />
+              fill={over ? '#E16D75' : '#A78BFA'} opacity={last ? 1 : 0.65} />
             {d.budget !== null && <line x1={x - 5} x2={x + bw + 5} y1={y(d.budget)} y2={y(d.budget)} stroke="#F5F7FA" strokeWidth="2" strokeLinecap="round" />}
             <text x={x + bw / 2} y={H - 5} textAnchor="middle" fontSize="10" fill={last ? '#F5F7FA' : '#9BA9BB'}>{label(d.month)}</text>
           </g>
