@@ -52,7 +52,7 @@ export const cls = {
   danger: 'rounded-xl bg-neg/15 px-4 py-3 font-medium text-neg active:opacity-80',
   label: 'mb-1 block text-sm text-muted',
   chip: (on: boolean) =>
-    `rounded-full px-3 py-2 text-sm ${on ? 'bg-accent text-white' : 'bg-card2 text-muted'}`,
+    `rounded-full px-3 py-2 text-sm ${on ? 'bg-accent text-bg' : 'bg-card2 text-muted'}`,
 }
 
 /** Niveau d'un budget : ok (bleu), warn (limite proche), over (dépassé). */
@@ -181,7 +181,7 @@ export function KindToggle({ value, onChange, transfer }: {
     <div className="flex rounded-xl bg-card2 p-1">
       {items.map(([k, label]) => (
         <button key={k} type="button" onClick={() => onChange(k)}
-          className={`flex-1 rounded-lg py-2 text-sm font-medium ${value === k ? 'bg-accent text-white' : 'text-muted'}`}>{label}</button>
+          className={`flex-1 rounded-lg py-2 text-sm font-medium ${value === k ? 'bg-accent text-bg' : 'text-muted'}`}>{label}</button>
       ))}
     </div>
   )
