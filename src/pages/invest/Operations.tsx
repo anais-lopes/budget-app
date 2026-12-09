@@ -13,7 +13,7 @@ export default function Operations({ p, plan, onEdit }: { p: PeaData; plan: PeaP
 
   return (
     <div className="space-y-3">
-      <button className="w-full rounded-xl bg-accent px-4 py-3 font-medium text-white active:opacity-80" onClick={() => onEdit('new')}>
+      <button className="w-full rounded-xl bg-accent px-4 py-3 font-medium text-bg active:opacity-80" onClick={() => onEdit('new')}>
         Nouvelle opération
       </button>
 
