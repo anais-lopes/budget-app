@@ -111,10 +111,10 @@ function BalanceChart({ points }: { points: { label: string; value: number }[] }
   const xy = points.map((p, i) => [10 + (i * (W - 20)) / (points.length - 1), top + (1 - (p.value - min) / span) * (H - top - bottom)] as const)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Évolution du solde sur 6 mois">
-      <polyline points={xy.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke="#3985D6" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={xy.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke="#A78BFA" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {xy.map(([x, y], i) => (
         <g key={i}>
-          <circle cx={x} cy={y} r="3" fill="#3985D6" />
+          <circle cx={x} cy={y} r="3" fill="#A78BFA" />
           <text x={x} y={H - 6} textAnchor="middle" fontSize="10" fill={i === points.length - 1 ? '#F5F7FA' : '#9BA9BB'}>{points[i].label}</text>
         </g>
       ))}
