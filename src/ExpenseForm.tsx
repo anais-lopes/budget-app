@@ -107,7 +107,7 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
         <div className="flex flex-wrap gap-2">
           {catsOf(kind).map((c) => (
             <button key={c.id} type="button" onClick={() => setCategoryId(c.id)}
-              className={`flex items-center gap-2 rounded-full px-3 py-2 text-sm ${categoryId === c.id ? 'bg-accent text-white' : 'bg-card2 text-muted'}`}>
+              className={`flex items-center gap-2 rounded-full px-3 py-2 text-sm ${categoryId === c.id ? 'bg-accent text-bg' : 'bg-card2 text-muted'}`}>
               <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
               {c.name}
             </button>
