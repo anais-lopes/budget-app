@@ -11,10 +11,14 @@ export default function SwipeRow({
   children,
   onSwipe,
   label = 'Supprimer',
+  bg = 'bg-card',
+  className = '',
 }: {
   children: ReactNode
   onSwipe: () => void
   label?: string
+  bg?: string // fond de la ligne qui glisse (doit être opaque pour cacher la zone rouge)
+  className?: string // ex : « rounded-2xl » quand la ligne est une carte
 }) {
   const [dx, setDx] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -68,10 +72,10 @@ export default function SwipeRow({
   const armed = dx >= THRESHOLD
 
   return (
-    <div className="relative overflow-hidden">
+    <div className={`relative overflow-hidden ${className}`}>
       <div
         className={`absolute inset-y-0 left-0 flex items-center overflow-hidden whitespace-nowrap px-4 text-sm font-medium text-white ${
-          armed ? 'bg-rose-700' : 'bg-rose-500'
+          armed ? 'bg-neg' : 'bg-neg/70'
         }`}
         style={{ width: dx }}
         aria-hidden
@@ -79,7 +83,7 @@ export default function SwipeRow({
         {dx > 40 && label}
       </div>
       <div
-        className="relative bg-stone-50 dark:bg-[#14211c]"
+        className={`relative ${bg}`}
         style={{
           transform: `translateX(${dx}px)`,
           transition: dragging ? 'none' : 'transform 150ms ease-out',
