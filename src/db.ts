@@ -16,6 +16,8 @@ export interface Account extends Base {
   currency: string // 'EUR', 'USD'...
   opening_balance: number // en CENTIMES
   opening_date: string // 'YYYY-MM-DD'
+  bank?: string // banque (sert au regroupement dans la liste des comptes)
+  color?: string // couleur de la carte du compte, ex : '#6D4AE0'
 }
 export type TxKind = 'depense' | 'revenu'
 export type Frequency = 'hebdo' | 'mensuel' | 'trimestriel' | 'annuel'
