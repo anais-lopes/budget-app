@@ -82,7 +82,7 @@ export default function Home({ d, p, onEdit, goTo }: { d: Data; p: PeaData; onEd
       <Card className="py-10 text-center">
         <p className="mb-1 text-lg font-medium">Bienvenue 👋</p>
         <p className="mb-4 text-muted">Commence par créer ton premier compte.</p>
-        <button className="rounded-xl bg-accent px-4 py-3 font-medium text-white" onClick={() => goTo('plus')}>
+        <button className="rounded-xl bg-accent px-4 py-3 font-medium text-bg" onClick={() => goTo('plus')}>
           Créer un compte
         </button>
       </Card>
