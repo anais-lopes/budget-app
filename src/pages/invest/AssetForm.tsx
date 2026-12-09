@@ -32,7 +32,7 @@ export default function AssetForm({ asset, onClose }: { asset: PeaAsset; onClose
       <label className="block"><span className={cls.label}>Ticker ou ISIN</span>
         <input className={cls.input} value={symbol} onChange={(e) => setSymbol(e.target.value)} /></label>
       <label className="flex items-center gap-3">
-        <input type="checkbox" className="h-5 w-5 accent-[#3985D6]" checked={ttf} onChange={(e) => setTtf(e.target.checked)} />
+        <input type="checkbox" className="h-5 w-5 accent-accent" checked={ttf} onChange={(e) => setTtf(e.target.checked)} />
         <span className="text-sm">Soumis à la TTF (action française &gt; 1 Md€)</span>
       </label>
       <button className={`${cls.primary} w-full`} type="submit">Enregistrer</button>
