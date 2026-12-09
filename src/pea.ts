@@ -37,6 +37,7 @@ export const fmtDate = (d: string) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 
 
 export function feeFor(grid: FeeGrid, grossCents: number) {
   if (grossCents <= 0) return 0
+  if (grid.tier_up_to && grid.tier_fee !== undefined && grossCents <= grid.tier_up_to) return grid.tier_fee
   let f = grid.fixed + Math.round((grossCents * grid.pct_bp) / 10000)
   if (f < grid.min) f = grid.min
   if (grid.max > 0 && f > grid.max) f = grid.max
