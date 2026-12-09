@@ -1,16 +1,15 @@
 @import "tailwindcss";
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet"> 
 
-/* Dark Integral — palette du cahier des exigences (§5.2) */
+/* Indigo et violet — remplace la palette « Dark Integral » du cahier des exigences (§5.2) */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-bg: #0B1220;
-  --color-card: #151F30;
-  --color-card2: #202C3D;
-  --color-brand: #193B65;
-  --color-accent: #3985D6;
-  --color-ink: #F5F7FA;
-  --color-muted: #9BA9BB;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-bg: #121026;
+  --color-card: #1D1A3A;
+  --color-card2: #2A2650;
+  --color-brand: #6D4AE0;
+  --color-accent: #A78BFA;
+  --color-ink: #F4F2FF;
+  --color-muted: #B4AFD6;
   --color-pos: #35B58A;
   --color-neg: #E16D75;
 }
