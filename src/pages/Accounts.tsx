@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { remove, save, uid, type Account, type AccountType } from '../db'
+import { removeAccount, save, uid, type Account, type AccountType } from '../db'
 import { balanceOf, fmtDay, shiftMonth, signed, toCents, today, fromCents, type Data } from '../data'
-import { Card, cls, Money, Sheet } from '../ui'
+import { Card, cls, Confirm, Money, Sheet } from '../ui'
+import SwipeRow from '../components/SwipeRow'
 
 const LABELS: Record<AccountType, string> = {
   courant: 'Compte courant', epargne: 'Épargne', pea: 'PEA (ancien)', especes: 'Espèces',
@@ -14,6 +15,7 @@ const CURRENCIES = ['EUR', 'AED', 'USD', 'GBP', 'CHF', 'CAD']
 export default function Accounts({ d }: { d: Data }) {
   const [detail, setDetail] = useState<Account | null>(null)
   const [form, setForm] = useState<Account | 'new' | null>(null)
+  const [toDelete, setToDelete] = useState<Account | null>(null)
 
   return (
     <div className="space-y-3">
@@ -25,16 +27,32 @@ export default function Accounts({ d }: { d: Data }) {
       {d.accounts.length === 0 && <Card className="text-center text-muted">Aucun compte pour l’instant.</Card>}
 
       {d.accounts.map((a) => (
-        <button key={a.id} className="block w-full text-left" onClick={() => setDetail(a)}>
-          <Card className="flex items-center justify-between">
-            <div>
-              <div className="font-medium">{a.name}</div>
-              <div className="text-xs text-muted">{LABELS[a.type]} · {a.currency}</div>
-            </div>
-            <Money cents={balanceOf(a, d.txs, d.transfers)} currency={a.currency} className="text-lg font-semibold" />
-          </Card>
-        </button>
+        <SwipeRow key={a.id} bg="bg-bg" className="rounded-2xl" onSwipe={() => setToDelete(a)}>
+          <button className="block w-full text-left" onClick={() => setDetail(a)}>
+            <Card className="flex items-center justify-between">
+              <div>
+                <div className="font-medium">{a.name}</div>
+                <div className="text-xs text-muted">{LABELS[a.type]} · {a.currency}</div>
+              </div>
+              <Money cents={balanceOf(a, d.txs, d.transfers)} currency={a.currency} className="text-lg font-semibold" />
+            </Card>
+          </button>
+        </SwipeRow>
       ))}
+
+      {toDelete && (() => {
+        const nTx = d.txs.filter((t) => t.account_id === toDelete.id).length
+        const nTr = d.transfers.filter((x) => x.from_id === toDelete.id || x.to_id === toDelete.id).length
+        const links = nTx + nTr > 0 ? ` Ses ${nTx} opération(s) et ${nTr} virement(s) seront aussi supprimés.` : ''
+        return (
+          <Confirm
+            title="Supprimer le compte ?"
+            message={`« ${toDelete.name} » sera supprimé.${links}`}
+            onYes={async () => { await removeAccount(toDelete); setToDelete(null) }}
+            onNo={() => setToDelete(null)}
+          />
+        )
+      })()}
 
       {detail && (
         <Sheet title={detail.name} onClose={() => setDetail(null)}>
@@ -174,7 +192,7 @@ function AccountForm({ d, initial, onDone }: { d: Data; initial: Account | null;
         <button className={`${cls.primary} flex-1`} type="submit">{initial ? 'Enregistrer' : 'Créer le compte'}</button>
         {initial && !confirmDel && <button type="button" className={cls.danger} onClick={() => setConfirmDel(true)}>Supprimer</button>}
         {initial && confirmDel && (
-          <button type="button" className={cls.danger} onClick={async () => { await remove('accounts', initial); onDone() }}>Confirmer ?</button>
+          <button type="button" className={cls.danger} onClick={async () => { await removeAccount(initial); onDone() }}>Confirmer ?</button>
         )}
       </div>
       {initial && confirmDel && <p className="text-xs text-muted">Ses opérations ne seront plus affichées.</p>}
