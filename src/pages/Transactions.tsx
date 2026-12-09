@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import type { Recurring, Status, Transaction, Transfer } from '../db'
+import { remove, save, type Recurring, type Status, type Transaction, type Transfer } from '../db'
 import { fmtDay, isIncome, monthLabel, shiftMonth, sumByCurrency, toCents, today, type Data } from '../data'
-import { Card, cls, Icon, Money, STATUS, TransferRow, TxRow } from '../ui'
+import { Card, cls, Icon, Money, STATUS, TransferRow, TxRow, useUndo } from '../ui'
 import Recurrings from './Recurrings'
 
 type Item = { kind: 'tx'; t: Transaction } | { kind: 'tr'; t: Transfer }
@@ -27,6 +27,16 @@ export default function Transactions({ d, onEdit, onEditTr, onEditRec, onNewRec 
   const [max, setMax] = useState('')
   const [allTime, setAllTime] = useState(false)
   const [limit, setLimit] = useState(PAGE)
+  const undo = useUndo()
+
+  async function delTx(t: Transaction) {
+    await remove('transactions', t)
+    undo('Opération supprimée', () => save('transactions', { ...t, deleted_at: null }))
+  }
+  async function delTr(t: Transfer) {
+    await remove('transfers', t)
+    undo('Virement supprimé', () => save('transfers', { ...t, deleted_at: null }))
+  }
 
   const activeFilters = [status !== 'all', accountId, catId, min, max, allTime].filter(Boolean).length
   const reset = () => { setStatus('all'); setAccountId(''); setCatId(''); setMin(''); setMax(''); setAllTime(false) }
@@ -170,8 +180,8 @@ export default function Transactions({ d, onEdit, onEditTr, onEditRec, onNewRec 
               <h3 className="mb-1 px-1 text-sm capitalize text-muted">{fmtDay(date)}</h3>
               <Card className="divide-y divide-white/5 !py-1">
                 {rows.map((it) => it.kind === 'tx'
-                  ? <TxRow key={it.t.id} t={it.t} d={d} onClick={() => onEdit(it.t)} />
-                  : <TransferRow key={it.t.id} t={it.t} d={d} onClick={() => onEditTr(it.t)} />)}
+                  ? <TxRow key={it.t.id} t={it.t} d={d} onClick={() => onEdit(it.t)} onSwipe={() => delTx(it.t)} />
+                  : <TransferRow key={it.t.id} t={it.t} d={d} onClick={() => onEditTr(it.t)} onSwipe={() => delTr(it.t)} />)}
               </Card>
             </div>
           ))}
