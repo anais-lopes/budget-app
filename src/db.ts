@@ -31,6 +31,7 @@ export interface Transaction extends Base {
   note: string
   status: Status
   recurring_id?: string | null // renseigné si l'opération vient d'une récurrence
+  pointed?: boolean // pointée (vérifiée sur le relevé bancaire) : appui long sur la ligne
 }
 
 /** Modèle d'opération récurrente : génère de vraies transactions à chaque échéance. */
