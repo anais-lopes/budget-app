@@ -47,7 +47,7 @@ export function Price({ e4, className = '' }: { e4: number; className?: string }
 export const cls = {
   input:
     'w-full rounded-xl bg-card2 px-3 py-3 text-ink placeholder:text-muted/60 outline-none focus:ring-2 focus:ring-accent',
-  primary: 'rounded-xl bg-accent px-4 py-3 font-medium text-white active:opacity-80',
+  primary: 'rounded-xl bg-accent px-4 py-3 font-medium text-bg active:opacity-80',
   ghost: 'rounded-xl bg-card2 px-4 py-3 font-medium text-ink active:opacity-80',
   danger: 'rounded-xl bg-neg/15 px-4 py-3 font-medium text-neg active:opacity-80',
   label: 'mb-1 block text-sm text-muted',
