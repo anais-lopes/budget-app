@@ -121,7 +121,7 @@ export default function Transactions({ d, onEdit, onEditTr, onEditRec, onNewRec 
               <input className={`${cls.input} pl-10`} placeholder="Rechercher" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE) }} />
             </div>
             <button onClick={() => setPanel(!panel)} aria-label="Filtres"
-              className={`relative rounded-xl px-3 ${panel || activeFilters > 0 ? 'bg-accent text-white' : 'bg-card2 text-muted'}`}>
+              className={`relative rounded-xl px-3 ${panel || activeFilters > 0 ? 'bg-accent text-bg' : 'bg-card2 text-muted'}`}>
               <Icon name="sliders" className="h-5 w-5" />
               {activeFilters > 0 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-neg text-[10px] text-white">{activeFilters}</span>}
             </button>
