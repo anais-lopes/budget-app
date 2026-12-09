@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import type { PeaAsset, PeaOp, PeaPlan } from '../db'
+import { removePlan, type PeaAsset, type PeaOp, type PeaPlan } from '../db'
 import type { PeaData } from '../peaData'
 import { summarize } from '../pea'
-import { Card, cls, Icon, Sheet } from '../ui'
+import { Card, cls, Confirm, Icon, Sheet } from '../ui'
+import SwipeRow from '../components/SwipeRow'
 import PlanForm from './invest/PlanForm'
 import Portfolio from './invest/Portfolio'
 import Operations from './invest/Operations'
@@ -19,6 +20,7 @@ export default function Invest({ p }: { p: PeaData }) {
   const [planForm, setPlanForm] = useState<PeaPlan | 'new' | null>(null)
   const [opForm, setOpForm] = useState<PeaOp | 'new' | null>(null)
   const [assetForm, setAssetForm] = useState<PeaAsset | null>(null)
+  const [toDelete, setToDelete] = useState<PeaPlan | null>(null)
 
   const plan = p.plans.find((x) => x.id === planId) ?? p.plans[0]
   const s = useMemo(() => (plan ? summarize(plan, p.ops, p.assets) : null), [plan, p.ops, p.assets])
@@ -41,7 +43,8 @@ export default function Invest({ p }: { p: PeaData }) {
 
   return (
     <div className="space-y-4">
-      {/* En-tête du plan */}
+      {/* En-tête du plan : glisser vers la droite pour supprimer le PEA */}
+      <SwipeRow bg="bg-bg" label="Supprimer le PEA" onSwipe={() => setToDelete(plan)}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap gap-2">
           {p.plans.length > 1
@@ -59,6 +62,7 @@ export default function Invest({ p }: { p: PeaData }) {
           </button>
         </div>
       </div>
+      </SwipeRow>
 
       {/* Sous-navigation */}
       <div className="flex rounded-xl bg-card p-1">
@@ -74,6 +78,14 @@ export default function Invest({ p }: { p: PeaData }) {
       {sub === 'operations' && <Operations p={p} plan={plan} onEdit={setOpForm} />}
       {sub === 'simulateur' && <Simulator p={p} plan={plan} s={s} />}
 
+      {toDelete && (
+        <Confirm
+          title="Supprimer le PEA ?"
+          message={`« ${toDelete.name} » sera supprimé avec ses ${p.ops.filter((o) => o.plan_id === toDelete.id).length} opération(s).`}
+          onYes={async () => { await removePlan(toDelete); setToDelete(null) }}
+          onNo={() => setToDelete(null)}
+        />
+      )}
       {planForm && (
         <Sheet title={planForm === 'new' ? 'Nouveau PEA' : 'Réglages du PEA'} onClose={() => setPlanForm(null)}>
           <PlanForm initial={planForm === 'new' ? null : planForm} onClose={() => setPlanForm(null)} />
