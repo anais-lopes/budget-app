@@ -1,8 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 
 export type Status = 'normal' | 'a_verifier' | 'a_rembourser' | 'remboursement_attendu'
-export type AccountType = 'courant' | 'epargne' | 'pea' | 'especes'
-export type InstrumentType = 'action_fr_ttf' | 'action_fr' | 'action_ue' | 'etf'
+export type AccountType = 'courant' | 'epargne' | 'pea' | 'especes' | 'titres' | 'assurance_vie' | 'autre'
 
 // Champs communs : indispensables pour la synchro (Drive aujourd'hui, serveur perso demain)
 interface Base {
@@ -17,33 +16,111 @@ export interface Account extends Base {
   currency: string // 'EUR', 'USD'...
   opening_balance: number // en CENTIMES
   opening_date: string // 'YYYY-MM-DD'
-  broker?: string // id du courtier (voir fees.ts), pour les PEA
 }
-export interface Category extends Base { name: string; color: string }
+export type TxKind = 'depense' | 'revenu'
+export type Frequency = 'hebdo' | 'mensuel' | 'trimestriel' | 'annuel'
+
+// kind : une catégorie sert soit aux dépenses, soit aux revenus
+export interface Category extends Base { name: string; color: string; kind: TxKind }
 export interface Transaction extends Base {
-  amount: number // en CENTIMES, toujours positif (c'est une dépense)
+  kind: TxKind // 'depense' ou 'revenu'
+  amount: number // en CENTIMES, toujours positif ; le sens est donné par `kind`
   date: string // 'YYYY-MM-DD'
   account_id: string
   category_id: string
   note: string
   status: Status
+  recurring_id?: string | null // renseigné si l'opération vient d'une récurrence
 }
 
-/** Ordre de Bourse (achat / vente) sur un PEA. */
-export interface Order extends Base {
+/** Modèle d'opération récurrente : génère de vraies transactions à chaque échéance. */
+export interface Recurring extends Base {
+  kind: TxKind | 'virement' // 'virement' : récurrence d'un virement interne (account_id → to_account_id)
+  amount: number // CENTIMES, positif
   account_id: string
-  date: string // 'YYYY-MM-DD'
-  side: 'achat' | 'vente'
-  instrument: InstrumentType
-  label: string // nom ou ticker
-  quantity: number
-  amount: number // montant BRUT en CENTIMES (quantité × cours)
-  fees: number // frais de courtage en CENTIMES (calculés, modifiables)
-  tax: number // TTF en CENTIMES (calculée, modifiable)
+  category_id: string
+  note: string
+  freq: Frequency
+  start_date: string // première échéance ; fixe aussi le jour du mois
+  end_date: string | null // dernière échéance possible (optionnel)
+  active: boolean
+  generated_until: string | null // date de la dernière échéance déjà générée
+  to_account_id?: string | null // virements : compte destinataire
+  to_amount?: number | null // virements : montant reçu (devise du compte destinataire)
 }
 
-export type Row = Account | Category | Transaction | Order
-export type TableName = 'accounts' | 'categories' | 'transactions' | 'orders'
+/**
+ * Virement interne entre deux de MES comptes : ni revenu, ni dépense (jamais compté dans les budgets ni les statistiques).
+ * `amount` est dans la devise du compte débité, `to_amount` dans celle du compte crédité (égaux si même devise).
+ */
+export interface Transfer extends Base {
+  date: string
+  from_id: string
+  to_id: string
+  amount: number // CENTIMES
+  to_amount: number // CENTIMES
+  note: string
+  recurring_id?: string | null
+}
+
+/**
+ * Budget mensuel d'une catégorie (category_id = null : budget GLOBAL), dans une devise.
+ * Il s'applique à partir de `from_month` et jusqu'à la prochaine ligne plus récente :
+ * modifier le budget de décembre ne réécrit donc pas l'historique de novembre.
+ * Un montant de 0 signifie « plus de budget à partir de ce mois ».
+ */
+export interface Budget extends Base {
+  category_id: string | null
+  currency: string
+  amount: number // CENTIMES par mois
+  from_month: string // 'YYYY-MM'
+}
+
+/* ---------------- PEA ---------------- */
+
+export type PeaOpKind = 'versement' | 'retrait' | 'achat' | 'vente' | 'dividende' | 'frais'
+
+/** Grille de courtage : frais = fixe + pourcentage, borné par un minimum et un maximum. */
+export interface FeeGrid {
+  fixed: number // CENTIMES
+  pct_bp: number // points de base (0,12 % = 12)
+  min: number // CENTIMES
+  max: number // CENTIMES, 0 = pas de plafond
+  tier_up_to?: number // CENTIMES : jusqu'à ce montant brut, forfait `tier_fee` à la place de la formule (ex : 1,99 € jusqu'à 500 €)
+  tier_fee?: number // CENTIMES
+}
+
+export interface PeaPlan extends Base {
+  name: string
+  opened_on: string // 'YYYY-MM-DD' (sert au calcul des 5 ans)
+  fees: FeeGrid
+  ttf_bp: number // taux de la taxe sur les transactions financières, en points de base (0,4 % = 40)
+  broker?: string // id du courtier (voir brokers.ts) : sert à pré-remplir la grille de frais
+}
+
+export interface PeaAsset extends Base {
+  name: string
+  symbol: string // ticker ou ISIN
+  ttf: boolean // soumis à la TTF (action française > 1 Md€ de capitalisation)
+  price_e4: number // dernier cours connu, en 1/10 000 € (4 décimales)
+  price_date: string
+}
+
+export interface PeaOp extends Base {
+  plan_id: string
+  date: string
+  kind: PeaOpKind
+  asset_id: string | null
+  qty: number // achat / vente
+  price_e4: number // achat / vente : cours unitaire en 1/10 000 €
+  amount: number // CENTIMES : brut (achat/vente) ou montant (versement, retrait, dividende, frais)
+  fees: number // CENTIMES : courtage
+  tax: number // CENTIMES : TTF
+  note: string
+}
+
+export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'pea_plans' | 'pea_assets' | 'pea_ops'
 
 // File d'attente des modifications à envoyer lors de la prochaine synchro
 export interface OutboxOp {
@@ -57,7 +134,12 @@ class AppDB extends Dexie {
   accounts!: Table<Account, string>
   categories!: Table<Category, string>
   transactions!: Table<Transaction, string>
-  orders!: Table<Order, string>
+  pea_plans!: Table<PeaPlan, string>
+  pea_assets!: Table<PeaAsset, string>
+  pea_ops!: Table<PeaOp, string>
+  recurrings!: Table<Recurring, string>
+  budgets!: Table<Budget, string>
+  transfers!: Table<Transfer, string>
   outbox!: Table<OutboxOp, string>
   constructor() {
     super('budget-app')
@@ -67,10 +149,23 @@ class AppDB extends Dexie {
       transactions: 'id, date, account_id, category_id, status, updated_at',
       outbox: 'id, at',
     })
-    // v2 : ajout des ordres de Bourse (les données existantes sont conservées)
+    // Version 2 : ajout du PEA (les tables existantes sont conservées telles quelles)
     this.version(2).stores({
-      orders: 'id, date, account_id, updated_at',
+      pea_plans: 'id, updated_at',
+      pea_assets: 'id, updated_at',
+      pea_ops: 'id, plan_id, asset_id, date, updated_at',
     })
+    // Version 3 : revenus + opérations récurrentes. Les anciennes lignes sont des dépenses.
+    this.version(3)
+      .stores({ recurrings: 'id, updated_at' })
+      .upgrade(async (tx) => {
+        await tx.table('transactions').toCollection().modify((t) => { if (!t.kind) t.kind = 'depense' })
+        await tx.table('categories').toCollection().modify((c) => { if (!c.kind) c.kind = 'depense' })
+      })
+    // Version 4 : budgets mensuels
+    this.version(4).stores({ budgets: 'id, from_month, updated_at' })
+    // Version 5 : virements internes
+    this.version(5).stores({ transfers: 'id, date, from_id, to_id, updated_at' })
   }
 }
 export const db = new AppDB()
@@ -92,25 +187,57 @@ export async function remove(table: TableName, row: Row) {
   await save(table, { ...row, deleted_at: Date.now() })
 }
 
-/** Supprime un compte ET ses dépenses / ordres (suppression logique, synchronisable). */
+/** Supprime un compte ET tout ce qui s'y rattache (opérations, virements, récurrences) : plus rien d'orphelin. */
 export async function removeAccount(acc: Account) {
   const txs = await db.transactions.where('account_id').equals(acc.id).filter((t) => !t.deleted_at).toArray()
-  const ords = await db.orders.where('account_id').equals(acc.id).filter((o) => !o.deleted_at).toArray()
-  await db.transaction('rw', db.accounts, db.transactions, db.orders, db.outbox, async () => {
-    for (const t of txs) await remove('transactions', t)
-    for (const o of ords) await remove('orders', o)
-    await remove('accounts', acc)
-  })
+  const trs = await db.transfers.filter((t) => !t.deleted_at && (t.from_id === acc.id || t.to_id === acc.id)).toArray()
+  const recs = await db.recurrings.filter((r) => !r.deleted_at && (r.account_id === acc.id || r.to_account_id === acc.id)).toArray()
+  for (const t of txs) await remove('transactions', t)
+  for (const t of trs) await remove('transfers', t)
+  for (const r of recs) await remove('recurrings', r)
+  await remove('accounts', acc)
+}
+
+/** Supprime un PEA et ses opérations. */
+export async function removePlan(plan: PeaPlan) {
+  const ops = await db.pea_ops.where('plan_id').equals(plan.id).filter((o) => !o.deleted_at).toArray()
+  for (const o of ops) await remove('pea_ops', o)
+  await remove('pea_plans', plan)
+}
+
+const SEED: [string, string][] = [
+  ['Courses', '#3985D6'], ['Logement', '#6FB1F0'], ['Transport', '#2A6CB8'],
+  ['Restaurants', '#8FC4F5'], ['Santé', '#4FD1C5'], ['Loisirs', '#7C8CF8'],
+  ['Abonnements', '#1F4F8F'], ['Autre', '#94A3B8'],
+]
+
+// Identifiants FIXES : si plusieurs appareils créent ces catégories, elles fusionnent au lieu de se dupliquer.
+const INCOME_SEED: [string, string, string][] = [
+  ['cat-revenu-salaire', 'Salaire', '#35B58A'],
+  ['cat-revenu-complementaire', 'Revenus complémentaires', '#4FD1C5'],
+  ['cat-revenu-remboursement', 'Remboursements', '#6FB1F0'],
+  ['cat-revenu-aides', 'Aides et allocations', '#8FC4F5'],
+  ['cat-revenu-autre', 'Autre revenu', '#94A3B8'],
+]
+
+// Anciennes couleurs (thème vert/terre) → palette bleue du Dark Integral
+const OLD_TO_NEW: Record<string, string> = {
+  '#4d7c5a': '#3985D6', '#7c6a4d': '#6FB1F0', '#4d6a7c': '#2A6CB8', '#a0623c': '#8FC4F5',
+  '#9c4d5a': '#4FD1C5', '#6b5a9c': '#7C8CF8', '#5a8f8f': '#1F4F8F', '#8a8a80': '#94A3B8',
 }
 
 export async function seedIfEmpty() {
-  if ((await db.categories.count()) > 0) return
-  const cats: [string, string][] = [
-    ['Courses', '#4d7c5a'], ['Logement', '#7c6a4d'], ['Transport', '#4d6a7c'],
-    ['Restaurants', '#a0623c'], ['Santé', '#9c4d5a'], ['Loisirs', '#6b5a9c'],
-    ['Abonnements', '#5a8f8f'], ['Autre', '#8a8a80'],
-  ]
-  for (const [name, color] of cats) {
-    await save('categories', { id: uid(), name, color, updated_at: 0, deleted_at: null })
+  const firstRun = (await db.categories.count()) === 0
+  for (const c of await db.categories.toArray()) {
+    const next = OLD_TO_NEW[c.color.toLowerCase()]
+    if (next) await save('categories', { ...c, color: next })
+  }
+  if (firstRun) {
+    for (const [name, color] of SEED) {
+      await save('categories', { id: uid(), name, color, kind: 'depense', updated_at: 0, deleted_at: null })
+    }
+  }
+  for (const [id, name, color] of INCOME_SEED) {
+    if (!(await db.categories.get(id))) await save('categories', { id, name, color, kind: 'revenu', updated_at: 0, deleted_at: null })
   }
 }
