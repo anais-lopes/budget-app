@@ -3,6 +3,7 @@ import { removeAccount, save, uid, type Account, type AccountType } from '../db'
 import { balanceOf, fmtDay, shiftMonth, signed, toCents, today, fromCents, type Data } from '../data'
 import { Card, cls, Confirm, Money, Sheet } from '../ui'
 import SwipeRow from '../components/SwipeRow'
+import { guessBroker } from '../brokers'
 
 const LABELS: Record<AccountType, string> = {
   courant: 'Compte courant', epargne: 'Épargne', pea: 'PEA (ancien)', especes: 'Espèces',
@@ -11,11 +12,36 @@ const LABELS: Record<AccountType, string> = {
 // 'pea' reste connu pour les anciens comptes, mais le PEA se gère désormais dans « Investir ».
 const CREATABLE: AccountType[] = ['courant', 'epargne', 'especes', 'titres', 'assurance_vie', 'autre']
 const CURRENCIES = ['EUR', 'AED', 'USD', 'GBP', 'CHF', 'CAD']
+// Teintes assez foncées pour que le texte blanc reste lisible
+const ACCOUNT_COLORS = ['#6D4AE0', '#1F6FB5', '#0E8A8A', '#2E8B57', '#B4457A', '#C2662D', '#C0392B', '#475569']
+const BANK_SUGGESTIONS = ['Boursorama', 'Fortuneo', 'Trade Republic']
+
+/** Banque d'un compte : celle saisie, sinon devinée d'après le nom (ex : « Livret A Boursorama »). */
+const bankOf = (a: Pick<Account, 'name' | 'bank'>) => a.bank?.trim() || guessBroker(a.name)?.short || ''
+
+function groupByBank(accounts: Account[]) {
+  const m = new Map<string, { key: string; label: string; accs: Account[] }>()
+  for (const a of accounts) {
+    const label = bankOf(a)
+    const key = label.toLowerCase()
+    const g = m.get(key) ?? { key, label, accs: [] }
+    g.accs.push(a)
+    m.set(key, g)
+  }
+  // banques par ordre alphabétique, comptes sans banque à la fin
+  return [...m.values()].sort((x, y) => (x.label === '' ? 1 : y.label === '' ? -1 : x.label.localeCompare(y.label, 'fr')))
+}
 
 export default function Accounts({ d }: { d: Data }) {
   const [detail, setDetail] = useState<Account | null>(null)
   const [form, setForm] = useState<Account | 'new' | null>(null)
   const [toDelete, setToDelete] = useState<Account | null>(null)
+  const groups = useMemo(() => groupByBank(d.accounts), [d.accounts])
+  const totalsOf = (accs: Account[]) => {
+    const m = new Map<string, number>()
+    for (const a of accs) m.set(a.currency, (m.get(a.currency) ?? 0) + balanceOf(a, d.txs, d.transfers))
+    return [...m.entries()]
+  }
 
   return (
     <div className="space-y-3">
@@ -26,18 +52,32 @@ export default function Accounts({ d }: { d: Data }) {
 
       {d.accounts.length === 0 && <Card className="text-center text-muted">Aucun compte pour l’instant.</Card>}
 
-      {d.accounts.map((a) => (
-        <SwipeRow key={a.id} bg="bg-bg" className="rounded-2xl" onSwipe={() => setToDelete(a)}>
-          <button className="block w-full text-left" onClick={() => setDetail(a)}>
-            <Card className="flex items-center justify-between">
-              <div>
-                <div className="font-medium">{a.name}</div>
-                <div className="text-xs text-muted">{LABELS[a.type]} · {a.currency}</div>
-              </div>
-              <Money cents={balanceOf(a, d.txs, d.transfers)} currency={a.currency} className="text-lg font-semibold" />
-            </Card>
-          </button>
-        </SwipeRow>
+      {groups.map((g) => (
+        <div key={g.key} className="space-y-3">
+          {(groups.length > 1 || g.label) && (
+            <div className="flex items-baseline justify-between px-1 pt-1">
+              <h3 className="text-sm font-semibold">{g.label || 'Autres comptes'}</h3>
+              <span className="text-sm text-muted">
+                {totalsOf(g.accs).map(([cur, cents], i) => (
+                  <span key={cur}>{i > 0 && ' · '}<Money cents={cents} currency={cur} /></span>
+                ))}
+              </span>
+            </div>
+          )}
+          {g.accs.map((a) => (
+            <SwipeRow key={a.id} bg="bg-bg" className="rounded-2xl" onSwipe={() => setToDelete(a)}>
+              <button className="block w-full text-left" onClick={() => setDetail(a)}>
+                <Card className={`flex items-center justify-between ${a.color ? 'text-white' : ''}`} style={a.color ? { background: a.color } : undefined}>
+                  <div>
+                    <div className="font-medium">{a.name}</div>
+                    <div className={`text-xs ${a.color ? 'text-white/75' : 'text-muted'}`}>{LABELS[a.type]} · {a.currency}</div>
+                  </div>
+                  <Money cents={balanceOf(a, d.txs, d.transfers)} currency={a.currency} className="text-lg font-semibold" />
+                </Card>
+              </button>
+            </SwipeRow>
+          ))}
+        </div>
       ))}
 
       {toDelete && (() => {
@@ -148,6 +188,10 @@ function AccountForm({ d, initial, onDone }: { d: Data; initial: Account | null;
   const [currency, setCurrency] = useState(initial?.currency ?? 'EUR')
   const [balance, setBalance] = useState(initial ? fromCents(initial.opening_balance) : '')
   const [date, setDate] = useState(initial?.opening_date ?? `${new Date().getFullYear()}-01-01`)
+  const [bank, setBank] = useState(initial?.bank ?? '')
+  const [color, setColor] = useState(initial?.color ?? '')
+  const guessed = guessBroker(name)?.short ?? ''
+  const bankOptions = [...new Set([...BANK_SUGGESTIONS, ...d.accounts.map((a) => a.bank?.trim() ?? '')].filter(Boolean))]
   const [confirmDel, setConfirmDel] = useState(false)
 
   // Changer la devise d'un compte qui a déjà des mouvements fausserait tous ses montants.
@@ -165,6 +209,7 @@ function AccountForm({ d, initial, onDone }: { d: Data; initial: Account | null;
     await save('accounts', {
       id: initial?.id ?? uid(), updated_at: 0, deleted_at: null,
       name: name.trim(), type, currency, opening_balance: Number.isNaN(opening) ? 0 : opening, opening_date: date,
+      bank: bank.trim() || undefined, color: color || undefined,
     })
     onDone()
   }
@@ -172,6 +217,27 @@ function AccountForm({ d, initial, onDone }: { d: Data; initial: Account | null;
   return (
     <form onSubmit={submit} className="space-y-3">
       <input className={cls.input} placeholder="Nom (ex : Boursorama)" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <input list="banks-list" className={cls.input} placeholder={guessed ? `Banque : ${guessed} (détectée)` : 'Banque (ex : Boursorama)'}
+        value={bank} onChange={(e) => setBank(e.target.value)} />
+      <datalist id="banks-list">{bankOptions.map((b) => <option key={b} value={b} />)}</datalist>
+
+      <div>
+        <span className={cls.label}>Couleur</span>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-label="Aucune couleur" onClick={() => setColor('')}
+            className={`h-9 w-9 rounded-full bg-card2 text-muted ${color === '' ? 'ring-2 ring-accent' : ''}`}>∅</button>
+          {ACCOUNT_COLORS.map((c) => (
+            <button key={c} type="button" aria-label={`Couleur ${c}`} onClick={() => setColor(c)} style={{ background: c }}
+              className={`h-9 w-9 rounded-full ${color === c ? 'ring-2 ring-white ring-offset-2 ring-offset-card' : ''}`} />
+          ))}
+        </div>
+      </div>
+
+      <div className={`rounded-2xl p-4 ${color ? 'text-white' : 'bg-card2'}`} style={color ? { background: color } : undefined}>
+        <div className="font-medium">{name.trim() || 'Nom du compte'}</div>
+        <div className={`text-xs ${color ? 'text-white/75' : 'text-muted'}`}>{bank.trim() || guessed || 'Sans banque'} · {LABELS[type]}</div>
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <select className={cls.input} value={type} onChange={(e) => setType(e.target.value as AccountType)}>
           {types.map((k) => <option key={k} value={k}>{LABELS[k]}</option>)}
