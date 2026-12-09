@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Status, Transaction, Transfer } from './db'
+import { save, type Status, type Transaction, type Transfer } from './db'
 import { fmtDay, type Data } from './data'
 import { fmtPrice } from './pea'
 import SwipeRow from './components/SwipeRow'
@@ -182,14 +182,74 @@ export function Icon({ name, className = 'h-6 w-6' }: { name: keyof typeof PATHS
   )
 }
 
+
+/* ---------- appui long : pointage d'une opération ---------- */
+
+/** Petite vibration. Android : API Vibration. iPhone (iOS 18+) : retour haptique via un interrupteur natif ; sinon, rien. */
+export function haptic() {
+  try {
+    if ('vibrate' in navigator) { navigator.vibrate(30); return }
+    const label = document.createElement('label')
+    label.setAttribute('aria-hidden', 'true')
+    label.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none'
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.setAttribute('switch', '')
+    label.appendChild(box)
+    document.body.appendChild(label)
+    label.click()
+    setTimeout(() => label.remove(), 100)
+  } catch { /* pas de vibration disponible : tant pis */ }
+}
+
+const LONG_PRESS_MS = 500
+
+/** Appui long (500 ms) sans bouger : appelle onLong. Le clic qui suit est annulé. */
+function useLongPress(onLong: () => void) {
+  const timer = useRef<number | undefined>(undefined)
+  const origin = useRef<{ x: number; y: number } | null>(null)
+  const fired = useRef(false)
+  const clear = () => { window.clearTimeout(timer.current); origin.current = null }
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      fired.current = false
+      origin.current = { x: e.clientX, y: e.clientY }
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => { fired.current = true; origin.current = null; onLong() }, LONG_PRESS_MS)
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const o = origin.current
+      if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 10) clear() // défilement ou swipe : ce n'est pas un appui long
+    },
+    onPointerUp: clear,
+    onPointerCancel: clear,
+    onPointerLeave: clear,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(), // pas de menu du navigateur
+    /** À appeler au début du onClick : true = le clic vient d'un appui long, on l'ignore. */
+    consumeClick: () => { const f = fired.current; fired.current = false; return f },
+  }
+}
+
 export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d: Data; showDate?: boolean; onClick: () => void; onSwipe?: () => void }) {
   const a = d.accById.get(t.account_id)
   const catName = d.catById.get(t.category_id)?.name ?? '?'
+  const lp = useLongPress(() => {
+    haptic()
+    void save('transactions', { ...t, pointed: !t.pointed })
+  })
+  const { consumeClick, ...lpProps } = lp
   const row = (
-    <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
+    <button
+      {...lpProps}
+      onClick={() => { if (!consumeClick()) onClick() }}
+      className="flex w-full select-none items-center gap-3 py-3 text-left [-webkit-touch-callout:none]"
+    >
       <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: d.colorOf(t.category_id) }} />
       <div className="min-w-0 flex-1">
-        <div className="truncate">{t.note || catName}</div>
+        <div className="flex items-center gap-2">
+          <span className="truncate">{t.note || catName}</span>
+          {t.pointed && <span role="img" aria-label="Pointée" className="h-2.5 w-2.5 shrink-0 rounded-full bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.8)]" />}
+        </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>{showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}</span>
           {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
