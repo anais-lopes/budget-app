@@ -1,4 +1,4 @@
-/* src/theme.css — thème Indigo et violet. À importer une fois dans main.tsx : import './theme.css' */
+/* src/theme.css — thème Indigo et violet.
 :root {
   --bg: #121026;
   --card: #1d1a3a;
@@ -17,9 +17,6 @@ body {
   color: var(--text);
   font-family: 'Manrope', system-ui, sans-serif;
 }
-
-/* Ajouter dans index.html :
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet"> */
 
 /* ---------- Barre du bas ---------- */
 .bottom-nav {
