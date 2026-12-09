@@ -104,7 +104,7 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
           {isNew && (
             <div className="space-y-3 rounded-xl bg-card2 p-3">
               <input className={cls.input} placeholder="Nom (ex : Amundi MSCI World)" value={newName} onChange={(e) => setNewName(e.target.value)} />
-              <SecuritySuggest query={newName} onPick={(s) => { setNewName(s.name); setNewSymbol(s.ticker) }} />
+              <SecuritySuggest query={newName} onPick={(s) => { setNewName(s.name); setNewSymbol(s.ticker); setNewTtf(s.kind.startsWith('Action · France')) }} />
               <input className={cls.input} placeholder="Ticker ou ISIN (optionnel)" value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} />
               <label className="flex items-center gap-3">
                 <input type="checkbox" className="h-5 w-5 accent-accent" checked={newTtf} onChange={(e) => setNewTtf(e.target.checked)} />
