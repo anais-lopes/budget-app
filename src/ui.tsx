@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { save, type Status, type Transaction, type Transfer } from './db'
 import { fmtDay, type Data } from './data'
 import { fmtPrice } from './pea'
@@ -107,8 +107,8 @@ export const BADGE: Record<Status, string> = {
 
 /* ---------- composants ---------- */
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl bg-card p-4 ${className}`}>{children}</section>
+export function Card({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return <section className={`rounded-2xl bg-card p-4 ${className}`} style={style}>{children}</section>
 }
 
 /** Ligne "libellé ........ valeur". */
@@ -251,7 +251,10 @@ export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d:
           {t.pointed && <span role="img" aria-label="Pointée" className="h-2.5 w-2.5 shrink-0 rounded-full bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.8)]" />}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>{showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}</span>
+          <span>
+            {a?.color && <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: a.color }} />}
+            {showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}
+          </span>
           {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
         </div>
       </div>
