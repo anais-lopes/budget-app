@@ -2,7 +2,7 @@
 
 /* Indigo et violet — remplace la palette « Dark Integral » du cahier des exigences (§5.2) */
 @theme {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --color-bg: #121026;
   --color-card: #1D1A3A;
   --color-card2: #2A2650;
