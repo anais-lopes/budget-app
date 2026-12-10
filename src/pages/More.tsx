@@ -1,12 +1,15 @@
 import type { Data } from '../data'
 import { Card } from '../ui'
 import Accounts from './Accounts'
+import Cash from './Cash'
 import Categories from './Categories'
 import Backup from './Backup'
 
 export default function More({ d, hidden, setHidden }: { d: Data; hidden: boolean; setHidden: (v: boolean) => void }) {
   return (
     <div className="space-y-6">
+      <Cash d={d} />
+
       <Accounts d={d} />
 
       <Categories d={d} />
