@@ -2,6 +2,7 @@ import type { Data } from '../data'
 import { Card } from '../ui'
 import Accounts from './Accounts'
 import Cash from './Cash'
+import Interests from './Interests'
 import Categories from './Categories'
 import Backup from './Backup'
 
@@ -11,6 +12,8 @@ export default function More({ d, hidden, setHidden }: { d: Data; hidden: boolea
       <Cash d={d} />
 
       <Accounts d={d} />
+
+      <Interests d={d} />
 
       <Categories d={d} />
 
@@ -28,14 +31,6 @@ export default function More({ d, hidden, setHidden }: { d: Data; hidden: boolea
 
       <Backup />
 
-      <Card>
-        <p className="mb-2 text-sm text-muted">Bientôt</p>
-        <ul className="space-y-1 text-sm">
-          <li>Revenus et virements internes</li>
-          <li>Budgets mensuels</li>
-          <li>Objectifs d’épargne</li>
-        </ul>
-      </Card>
       <p className="text-center text-xs text-muted">Mes finances · v0.3 · données stockées sur cet appareil</p>
     </div>
   )
