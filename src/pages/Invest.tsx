@@ -10,6 +10,7 @@ import Operations from './invest/Operations'
 import Simulator from './invest/Simulator'
 import AssetForm from './invest/AssetForm'
 import OpForm from './invest/OpForm'
+import PlanManage from './invest/PlanManage'
 
 type Sub = 'portefeuille' | 'operations' | 'simulateur'
 const SUBS: [Sub, string][] = [['portefeuille', 'Portefeuille'], ['operations', 'Opérations'], ['simulateur', 'Simulateur']]
@@ -21,6 +22,7 @@ export default function Invest({ p }: { p: PeaData }) {
   const [opForm, setOpForm] = useState<PeaOp | 'new' | null>(null)
   const [assetForm, setAssetForm] = useState<PeaAsset | null>(null)
   const [toDelete, setToDelete] = useState<PeaPlan | null>(null)
+  const [manage, setManage] = useState<PeaPlan | null>(null)
 
   const plan = p.plans.find((x) => x.id === planId) ?? p.plans[0]
   const s = useMemo(() => (plan ? summarize(plan, p.ops, p.assets) : null), [plan, p.ops, p.assets])
@@ -57,8 +59,8 @@ export default function Invest({ p }: { p: PeaData }) {
           <button className="rounded-full bg-card p-2.5 text-muted" onClick={() => setPlanForm('new')} aria-label="Ajouter un PEA">
             <Icon name="plus" className="h-5 w-5" />
           </button>
-          <button className="rounded-full bg-card p-2.5 text-muted" onClick={() => setPlanForm(plan)} aria-label="Réglages du PEA (frais, date d’ouverture)">
-            <Icon name="sliders" className="h-5 w-5" />
+          <button className="rounded-full bg-card p-2.5 text-muted" onClick={() => setManage(plan)} aria-label="Renommer ou supprimer le PEA">
+            <Icon name="pencil" className="h-5 w-5" />
           </button>
         </div>
       </div>
@@ -85,6 +87,16 @@ export default function Invest({ p }: { p: PeaData }) {
           onYes={async () => { await removePlan(toDelete); setToDelete(null) }}
           onNo={() => setToDelete(null)}
         />
+      )}
+      {manage && (
+        <Sheet title="Gérer le PEA" onClose={() => setManage(null)}>
+          <PlanManage
+            plan={manage}
+            opsCount={p.ops.filter((o) => o.plan_id === manage.id).length}
+            onSettings={() => { setPlanForm(manage); setManage(null) }}
+            onClose={() => setManage(null)}
+          />
+        </Sheet>
       )}
       {planForm && (
         <Sheet title={planForm === 'new' ? 'Nouveau PEA' : 'Réglages du PEA'} onClose={() => setPlanForm(null)}>
