@@ -232,38 +232,53 @@ function useLongPress(onLong: () => void) {
   }
 }
 
+/**
+ * Pointage (appui long) : toute la ligne change de fond.
+ * Non pointée = plus claire (elle attire l'œil : reste à vérifier) ; pointée = fond normal de la carte.
+ * Pour l'effet inverse, il suffit d'échanger les deux valeurs.
+ */
+const ROW_BG = { pending: 'bg-card2', pointed: 'bg-card' }
+
+/** Enveloppe commune d'une ligne d'opération : fond selon le pointage, pleine largeur de la carte, swipe optionnel. */
+function RowShell({ pointed, onSwipe, children }: { pointed: boolean; onSwipe?: () => void; children: ReactNode }) {
+  const bg = `${pointed ? ROW_BG.pointed : ROW_BG.pending} transition-colors duration-300`
+  return onSwipe
+    ? <SwipeRow bg={bg} className="-mx-4" onSwipe={onSwipe}>{children}</SwipeRow>
+    : <div className={`-mx-4 ${bg}`}>{children}</div>
+}
+
+/** Appui long : inverse le pointage avec une petite vibration. */
+function usePointing(table: 'transactions' | 'transfers', row: Transaction | Transfer) {
+  return useLongPress(() => {
+    haptic()
+    void save(table, { ...row, pointed: !row.pointed })
+  })
+}
+
+const ROW_BTN = 'flex w-full select-none items-center gap-3 px-4 py-3 text-left [-webkit-touch-callout:none]'
+
 export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d: Data; showDate?: boolean; onClick: () => void; onSwipe?: () => void }) {
   const a = d.accById.get(t.account_id)
   const catName = d.catById.get(t.category_id)?.name ?? '?'
-  const lp = useLongPress(() => {
-    haptic()
-    void save('transactions', { ...t, pointed: !t.pointed })
-  })
-  const { consumeClick, ...lpProps } = lp
-  const row = (
-    <button
-      {...lpProps}
-      onClick={() => { if (!consumeClick()) onClick() }}
-      className="flex w-full select-none items-center gap-3 py-3 text-left [-webkit-touch-callout:none]"
-    >
-      <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: d.colorOf(t.category_id) }} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate">{t.note || catName}</span>
-          {t.pointed && <span role="img" aria-label="Pointée" className="h-2.5 w-2.5 shrink-0 rounded-full bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.8)]" />}
+  const { consumeClick, ...lpProps } = usePointing('transactions', t)
+  return (
+    <RowShell pointed={!!t.pointed} onSwipe={onSwipe}>
+      <button {...lpProps} onClick={() => { if (!consumeClick()) onClick() }} className={ROW_BTN} aria-pressed={!!t.pointed}>
+        <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: d.colorOf(t.category_id) }} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate">{t.note || catName}{t.pointed && <span className="sr-only"> (pointée)</span>}</div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span>
+              {a?.color && <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: a.color }} />}
+              {showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}
+            </span>
+            {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
+          </div>
         </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>
-            {a?.color && <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: a.color }} />}
-            {showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}
-          </span>
-          {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
-        </div>
-      </div>
-      <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={t.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
-    </button>
+        <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={t.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
+      </button>
+    </RowShell>
   )
-  return onSwipe ? <SwipeRow onSwipe={onSwipe}>{row}</SwipeRow> : row
 }
 
 /** Sélecteur Dépense / Revenu (/ Virement quand on crée une nouvelle opération). */
@@ -287,20 +302,22 @@ export function TransferRow({ t, d, onClick, onSwipe }: { t: Transfer; d: Data; 
   const from = d.accById.get(t.from_id)
   const to = d.accById.get(t.to_id)
   const cross = !!from && !!to && from.currency !== to.currency
-  const row = (
-    <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
-      <span className="h-9 w-1 shrink-0 rounded-full bg-transfer" />
-      <div className="min-w-0 flex-1">
-        <div className="truncate">⇄ {from?.name ?? '?'} → {to?.name ?? '?'}</div>
-        <div className="mt-0.5 text-xs text-muted">Virement{t.note ? ` · ${t.note}` : ''}{t.recurring_id ? ' · ↻' : ''}</div>
-      </div>
-      <div className="text-right">
-        <Money cents={t.amount} currency={from?.currency ?? 'EUR'} className="font-medium text-transfer" />
-        {cross && <div className="text-xs text-transfer/80">→ <Money cents={t.to_amount} currency={to!.currency} /></div>}
-      </div>
-    </button>
+  const { consumeClick, ...lpProps } = usePointing('transfers', t)
+  return (
+    <RowShell pointed={!!t.pointed} onSwipe={onSwipe}>
+      <button {...lpProps} onClick={() => { if (!consumeClick()) onClick() }} className={ROW_BTN} aria-pressed={!!t.pointed}>
+        <span className="h-9 w-1 shrink-0 rounded-full bg-transfer" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate">⇄ {from?.name ?? '?'} → {to?.name ?? '?'}{t.pointed && <span className="sr-only"> (pointé)</span>}</div>
+          <div className="mt-0.5 text-xs text-muted">Virement{t.note ? ` · ${t.note}` : ''}{t.recurring_id ? ' · ↻' : ''}</div>
+        </div>
+        <div className="text-right">
+          <Money cents={t.amount} currency={from?.currency ?? 'EUR'} className="font-medium text-transfer" />
+          {cross && <div className="text-xs text-transfer/80">→ <Money cents={t.to_amount} currency={to!.currency} /></div>}
+        </div>
+      </button>
+    </RowShell>
   )
-  return onSwipe ? <SwipeRow onSwipe={onSwipe}>{row}</SwipeRow> : row
 }
 
 /* ---------- champ montant avec calcul (9+15) ---------- */
