@@ -7,4 +7,6 @@ import { seedIfEmpty } from './db'
 // (sinon iOS peut vider le stockage d'une PWA peu utilisée).
 navigator.storage?.persist?.().catch(() => {})
 
-seedIfEmpty().then(() => createRoot(document.getElementById('root')!).render(<App />))
+seedIfEmpty()
+  .catch((e) => console.error('Initialisation de la base impossible', e))
+  .finally(() => createRoot(document.getElementById('root')!).render(<App />))
