@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { remove, save, uid, type Frequency, type Recurring, type Status, type Transaction, type TxKind } from './db'
+import { INTEREST_CAT, remove, save, uid, type Frequency, type Recurring, type Status, type Transaction, type TxKind } from './db'
 import { fromCents, toCents, today, type Data } from './data'
 import { generateDue, lastOnOrBefore } from './recurring'
 import RecurrenceFields, { RepeatSwitch } from './RecurrenceFields'
@@ -13,14 +13,16 @@ import { AmountInput, cls, KindToggle, STATUS } from './ui'
  *  - dup     : transaction à dupliquer (champs préremplis, nouvelle opération datée d'aujourd'hui)
  *  - repeatDefault : ouvre directement en mode « récurrente »
  *  - startWithdrawal : ouvre directement en mode « retrait d'espèces » (virement vers un compte Espèces)
+ *  - startInterest : ouvre directement en revenu, catégorie « Intérêts »
  * À la création, l'onglet « Virement » bascule sur TransferForm.
  */
-export default function ExpenseForm({ initial, rec, dup, repeatDefault, startWithdrawal, d, onClose, onDuplicate }: {
+export default function ExpenseForm({ initial, rec, dup, repeatDefault, startWithdrawal, startInterest, d, onClose, onDuplicate }: {
   initial: Transaction | null
   rec: Recurring | null
   dup?: Transaction | null
   repeatDefault?: boolean
   startWithdrawal?: boolean
+  startInterest?: boolean
   d: Data
   onClose: () => void
   onDuplicate?: (t: Transaction) => void
@@ -30,15 +32,18 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, startWit
   const catsOf = (k: TxKind) => cats.filter((c) => (c.kind ?? 'depense') === k)
   const baseKind: TxKind = base && base.kind !== 'virement' ? base.kind : 'depense'
 
-  const [kind, setKind] = useState<TxKind | 'virement'>(baseKind)
+  const interest0 = !!startInterest && !base
+  const [kind, setKind] = useState<TxKind | 'virement'>(interest0 ? 'revenu' : baseKind)
   const [amount, setAmount] = useState(base ? fromCents(base.amount) : '')
   const [date, setDate] = useState(initial?.date ?? rec?.start_date ?? today())
   const [withdrawal, setWithdrawal] = useState(!!startWithdrawal)
   const [cashId, setCashId] = useState('')
   const [accountId, setAccountId] = useState(
-    base?.account_id ?? (startWithdrawal ? accounts.find((a) => a.type !== 'especes')?.id : undefined) ?? accounts[0].id,
+    base?.account_id ??
+      (startWithdrawal ? accounts.find((a) => a.type !== 'especes')?.id : interest0 ? accounts.find((a) => a.type === 'epargne')?.id : undefined) ??
+      accounts[0].id,
   )
-  const [categoryId, setCategoryId] = useState(base?.category_id ?? catsOf(baseKind)[0]?.id ?? '')
+  const [categoryId, setCategoryId] = useState(base?.category_id ?? (interest0 ? INTEREST_CAT : catsOf(baseKind)[0]?.id ?? ''))
   const [note, setNote] = useState(base?.note ?? '')
   const [status, setStatus] = useState<Status>(initial?.status ?? 'normal')
   const [repeat, setRepeat] = useState(!!rec || !!repeatDefault)
@@ -123,8 +128,8 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, startWit
     <form onSubmit={submit} className="space-y-4">
       <KindToggle value={kind} onChange={changeKind} transfer={canToggleRepeat} />
 
-      {canToggleRepeat && kind === 'depense' && (
-        <label className="flex items-center gap-3">
+      {canToggleRepeat && (
+        <label className={`flex items-center gap-3 ${kind === 'depense' ? '' : 'invisible'}`}>
           <input type="checkbox" className="h-5 w-5 accent-accent" checked={withdrawal} onChange={(e) => toggleWithdrawal(e.target.checked)} />
           <span className="text-sm">Retrait d’espèces</span>
         </label>
@@ -132,12 +137,12 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, startWit
 
       <div className="text-center">
         <AmountInput
-          className={`w-full bg-transparent text-center text-5xl font-semibold outline-none placeholder:text-muted/40 ${kind === 'revenu' ? 'text-pos' : ''}`}
-          placeholder="0" value={amount} autoFocus center currency={currency}
+          className={`w-full bg-transparent text-center text-5xl font-semibold outline-none placeholder:text-muted/40 ${kind === 'revenu' ? (categoryId === INTEREST_CAT ? 'text-interest' : 'text-pos') : ''}`}
+          placeholder="0" value={amount} autoFocus center reserve currency={currency}
           onChange={(v) => { setAmount(v); setError('') }}
         />
         <div className="text-sm text-muted">{currency}</div>
-        {error && <p className="mt-2 text-sm text-neg">{error}</p>}
+        <p className="mt-1 min-h-5 text-sm text-neg">{error}</p>
       </div>
 
       {!isW && (
