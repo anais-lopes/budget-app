@@ -67,7 +67,7 @@ export default function App() {
   return (
     <Hidden.Provider value={hidden}>
       <UndoProvider>
-      <div className="mx-auto max-w-2xl px-4 pb-32 pt-[calc(1rem+env(safe-area-inset-top))]">
+      <div className="mx-auto max-w-2xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
         <header className="mb-5 flex items-center justify-between">
           <div>
             <p className="text-xs uppercase tracking-wider text-muted">Mes finances</p>
