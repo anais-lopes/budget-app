@@ -78,3 +78,180 @@ export interface Summary {
   unrealized: number
   totalValue: number
   netContributed: number
+  globalGain: number // valeur totale - versements nets : c'est la base de calcul de l'impôt à la sortie
+}
+
+const ORDER: Record<PeaOpKind, number> = { versement: 0, achat: 1, dividende: 2, vente: 3, frais: 4, retrait: 5 }
+
+export function summarize(plan: PeaPlan, ops: PeaOp[], assets: PeaAsset[]): Summary {
+  const byId = new Map(assets.map((a) => [a.id, a] as const))
+  const list = ops
+    .filter((o) => o.plan_id === plan.id)
+    .sort((a, b) => a.date.localeCompare(b.date) || ORDER[a.kind] - ORDER[b.kind] || a.id.localeCompare(b.id))
+
+  let cash = 0, deposits = 0, withdrawals = 0, dividends = 0, costs = 0, realized = 0
+  const held = new Map<string, { qty: number; cost: number }>()
+  const sales: Sale[] = []
+
+  for (const o of list) {
+    const id = o.asset_id ?? ''
+    switch (o.kind) {
+      case 'versement': cash += o.amount; deposits += o.amount; break
+      case 'retrait': cash -= o.amount; withdrawals += o.amount; break
+      case 'dividende': cash += o.amount; dividends += o.amount; break
+      case 'frais': cash -= o.amount; costs += o.amount; break
+      case 'achat': {
+        const total = o.amount + o.fees + o.tax
+        cash -= total
+        costs += o.fees + o.tax
+        const h = held.get(id) ?? { qty: 0, cost: 0 }
+        h.qty += o.qty
+        h.cost += total
+        held.set(id, h)
+        break
+      }
+      case 'vente': {
+        const proceeds = o.amount - o.fees - o.tax
+        cash += proceeds
+        costs += o.fees + o.tax
+        const h = held.get(id) ?? { qty: 0, cost: 0 }
+        const costBasis = h.qty <= EPS ? 0 : o.qty >= h.qty - EPS ? h.cost : Math.round((h.cost * o.qty) / h.qty)
+        h.qty = Math.max(0, h.qty - o.qty)
+        h.cost = h.qty <= EPS ? 0 : h.cost - costBasis
+        held.set(id, h)
+        realized += proceeds - costBasis
+        sales.push({ op: o, asset: byId.get(id), costBasis, proceeds, gain: proceeds - costBasis })
+        break
+      }
+    }
+  }
+
+  const positions: Position[] = []
+  for (const [id, h] of held) {
+    const asset = byId.get(id)
+    if (!asset || h.qty <= EPS) continue
+    const priced = asset.price_e4 > 0
+    const value = priced ? Math.round((h.qty * asset.price_e4) / 100) : h.cost
+    positions.push({ asset, qty: h.qty, cost: h.cost, pru: h.cost / h.qty, value, unrealized: value - h.cost, priced })
+  }
+  positions.sort((a, b) => b.value - a.value)
+
+  const securitiesValue = positions.reduce((s, p) => s + p.value, 0)
+  const totalValue = cash + securitiesValue
+  const netContributed = deposits - withdrawals
+  return {
+    cash, deposits, withdrawals, dividends, costs, realized, positions, sales: sales.reverse(),
+    securitiesValue, unrealized: positions.reduce((s, p) => s + p.unrealized, 0),
+    totalValue, netContributed, globalGain: totalValue - netContributed,
+  }
+}
+
+/** Quantité détenue d'un titre, hors une opération donnée (utile pour valider une vente en cours de saisie). */
+export function heldQty(plan: PeaPlan, ops: PeaOp[], assets: PeaAsset[], assetId: string, excludeOpId?: string) {
+  const s = summarize(plan, ops.filter((o) => o.id !== excludeOpId), assets)
+  return s.positions.find((p) => p.asset.id === assetId)?.qty ?? 0
+}
+
+/** Estimation d'une sortie totale du plan aujourd'hui. */
+export function exitEstimate(plan: PeaPlan, s: Summary, on: string) {
+  const after5 = isAfter5y(plan, on)
+  const rate = taxRateBp(plan, on)
+  const taxable = Math.max(0, s.globalGain)
+  const tax = Math.round((taxable * rate) / 10000)
+  return { after5, rate, tax, net: s.totalValue - tax, fiveYearsOn: fiveYearsOn(plan) }
+}
+
+/** Effet d'une opération sur les liquidités du PEA (+ entrée, - sortie). */
+export function cashEffect(o: PeaOp) {
+  switch (o.kind) {
+    case 'versement': case 'dividende': return o.amount
+    case 'retrait': case 'frais': return -o.amount
+    case 'achat': return -(o.amount + o.fees + o.tax)
+    case 'vente': return o.amount - o.fees - o.tax
+  }
+}
+
+/* ---------- simulateur ---------- */
+
+export interface Sim {
+  gross: number
+  fees: number
+  tax: number
+  costPct: number // (frais + TTF) / brut
+  total: number // achat : somme débitée ; vente : somme nette créditée
+  // achat
+  cashAfter?: number
+  enough?: boolean
+  newQty?: number
+  newPru?: number // centimes par titre
+  breakEvenE4?: number // cours de revente (toute la ligne) qui couvre exactement le coût, frais de vente inclus
+  target?: { net: number; gain: number; pct: number; taxEst: number; gainAfterTax: number }
+  // vente
+  costBasis?: number
+  gain?: number
+  gainPct?: number
+  taxEst?: number
+  tooMany?: boolean
+  remainingQty?: number
+}
+
+export function simulate(p: {
+  plan: PeaPlan
+  asset: Pick<PeaAsset, 'ttf'> | null
+  side: 'achat' | 'vente'
+  qty: number
+  priceE4: number
+  targetE4?: number
+  held: Position | null
+  cash: number
+  on: string
+}): Sim {
+  const { plan, side, qty, priceE4, held } = p
+  const g = gross(qty, priceE4)
+  const fees = feeFor(plan.fees, g)
+  const tax = ttfFor(plan, p.asset, side, g)
+  const rate = taxRateBp(plan, p.on)
+  const base = { gross: g, fees, tax, costPct: g > 0 ? (fees + tax) / g : 0 }
+  const hq = held?.qty ?? 0
+  const hc = held?.cost ?? 0
+
+  if (side === 'achat') {
+    const total = g + fees + tax
+    const newQty = hq + qty
+    const newCost = hc + total
+    let be = newQty > 0 ? newCost / newQty : 0
+    for (let i = 0; i < 8 && newQty > 0; i++) be = (newCost + feeFor(plan.fees, Math.round(newQty * be))) / newQty
+    const out: Sim = {
+      ...base, total, cashAfter: p.cash - total, enough: p.cash - total >= 0,
+      newQty, newPru: newQty > 0 ? newCost / newQty : 0, breakEvenE4: Math.round(be * 100),
+    }
+    if (p.targetE4 && p.targetE4 > 0 && newQty > 0) {
+      const gT = gross(newQty, p.targetE4)
+      const net = gT - feeFor(plan.fees, gT)
+      const gain = net - newCost
+      const taxEst = gain > 0 ? Math.round((gain * rate) / 10000) : 0
+      out.target = { net, gain, pct: newCost > 0 ? gain / newCost : 0, taxEst, gainAfterTax: gain - taxEst }
+    }
+    return out
+  }
+
+  const total = g - fees
+  const costBasis = hq <= EPS ? 0 : qty >= hq - EPS ? hc : Math.round((hc * qty) / hq)
+  const gain = total - costBasis
+  return {
+    ...base, total, costBasis, gain, gainPct: costBasis > 0 ? gain / costBasis : 0,
+    taxEst: gain > 0 ? Math.round((gain * rate) / 10000) : 0,
+    tooMany: qty > hq + EPS, remainingQty: Math.max(0, hq - qty),
+  }
+}
+
+/** Plus grand nombre entier de titres achetables avec un budget, frais et TTF inclus. */
+export function maxQty(plan: PeaPlan, asset: Pick<PeaAsset, 'ttf'> | null, priceE4: number, budget: number) {
+  if (priceE4 <= 0 || budget <= 0) return 0
+  let q = Math.floor(budget / (priceE4 / 100))
+  for (let i = 0; i < 200 && q > 0; i++, q--) {
+    const g = gross(q, priceE4)
+    if (g + feeFor(plan.fees, g) + ttfFor(plan, asset, 'achat', g) <= budget) return q
+  }
+  return 0
+}
