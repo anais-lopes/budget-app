@@ -124,8 +124,24 @@ export interface PeaOp extends Base {
   note: string
 }
 
-export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp
-export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'pea_plans' | 'pea_assets' | 'pea_ops'
+/**
+ * Objectif d'épargne. Progression : solde du compte lié si `account_id` est renseigné,
+ * sinon le montant `saved` (mis à jour à la main avec « + Versement »).
+ */
+export interface Goal extends Base {
+  name: string
+  target: number // CENTIMES
+  currency: string
+  deadline: string | null // 'YYYY-MM-DD' (optionnel)
+  account_id: string | null // compte d'épargne lié (la devise du compte s'applique)
+  saved: number // CENTIMES déjà épargnés (suivi manuel)
+}
+
+/** Catégorie de revenu des intérêts (identifiant fixe : fusionne entre appareils). */
+export const INTEREST_CAT = 'cat-revenu-interets'
+
+export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp | Goal
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'goals' | 'pea_plans' | 'pea_assets' | 'pea_ops'
 
 // File d'attente des modifications à envoyer lors de la prochaine synchro
 export interface OutboxOp {
@@ -145,6 +161,7 @@ class AppDB extends Dexie {
   recurrings!: Table<Recurring, string>
   budgets!: Table<Budget, string>
   transfers!: Table<Transfer, string>
+  goals!: Table<Goal, string>
   outbox!: Table<OutboxOp, string>
   constructor() {
     super('budget-app')
@@ -171,6 +188,8 @@ class AppDB extends Dexie {
     this.version(4).stores({ budgets: 'id, from_month, updated_at' })
     // Version 5 : virements internes
     this.version(5).stores({ transfers: 'id, date, from_id, to_id, updated_at' })
+    // Version 6 : objectifs d'épargne
+    this.version(6).stores({ goals: 'id, updated_at' })
   }
 }
 export const db = new AppDB()
@@ -200,6 +219,9 @@ export async function removeAccount(acc: Account) {
   for (const t of txs) await remove('transactions', t)
   for (const t of trs) await remove('transfers', t)
   for (const r of recs) await remove('recurrings', r)
+  // Un objectif lié à ce compte repasse en suivi manuel
+  const goals = await db.goals.filter((g) => !g.deleted_at && g.account_id === acc.id).toArray()
+  for (const g of goals) await save('goals', { ...g, account_id: null })
   await remove('accounts', acc)
 }
 
@@ -222,6 +244,7 @@ const INCOME_SEED: [string, string, string][] = [
   ['cat-revenu-complementaire', 'Revenus complémentaires', '#4FD1C5'],
   ['cat-revenu-remboursement', 'Remboursements', '#6FB1F0'],
   ['cat-revenu-aides', 'Aides et allocations', '#8FC4F5'],
+  [INTEREST_CAT, 'Intérêts', '#F59E0B'],
   ['cat-revenu-autre', 'Autre revenu', '#94A3B8'],
 ]
 
