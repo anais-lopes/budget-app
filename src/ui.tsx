@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { save, type Status, type Transaction, type Transfer } from './db'
+import { INTEREST_CAT, save, type Status, type Transaction, type Transfer } from './db'
 import { fmtDay, type Data } from './data'
 import { fmtPrice } from './pea'
 import { evalAmount } from './calc'
@@ -122,27 +122,74 @@ export function Row({ label, children, className = '' }: { label: string; childr
   )
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** Zone réellement visible (tient compte du clavier de l'iPhone) : la fenêtre s'y cale et ne « saute » plus. */
+function useVisibleViewport() {
+  const read = () => ({ top: window.visualViewport?.offsetTop ?? 0, height: window.visualViewport?.height ?? window.innerHeight })
+  const [vp, setVp] = useState(read)
+  useEffect(() => {
+    const v = window.visualViewport
+    if (!v) return
+    const f = () => setVp(read())
+    v.addEventListener('resize', f)
+    v.addEventListener('scroll', f)
+    return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f) }
+  }, [])
+  return vp
+}
+
+/**
+ * Fenêtre plein écran (compact : petite boîte en bas, pour les confirmations).
+ * Plein écran : taille de la zone visible, page de derrière verrouillée, contenu qui ne défile que verticalement.
+ */
+export function Sheet({ title, onClose, children, compact }: { title: string; onClose: () => void; children: ReactNode; compact?: boolean }) {
+  const vp = useVisibleViewport()
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
   }, [onClose])
+  // Verrouille la page derrière la fenêtre
+  useEffect(() => {
+    const html = document.documentElement
+    const prev = [html.style.overflow, html.style.overscrollBehavior, document.body.style.overflow]
+    html.style.overflow = 'hidden'
+    html.style.overscrollBehavior = 'none'
+    document.body.style.overflow = 'hidden'
+    return () => { [html.style.overflow, html.style.overscrollBehavior, document.body.style.overflow] = prev }
+  }, [])
+
+  if (compact)
+    return (
+      <div
+        className="fixed inset-x-0 z-50 flex items-end justify-center overflow-hidden bg-black/60 sm:items-center"
+        style={{ top: vp.top, height: vp.height }}
+        onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      >
+        <div role="dialog" aria-modal="true"
+          className="max-h-full w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-t-3xl bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <button className="p-2 text-muted" onClick={onClose} aria-label="Fermer">✕</button>
+          </div>
+          {children}
+        </div>
+      </div>
+    )
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center"
+      className="fixed inset-x-0 z-50 overflow-hidden bg-black/60 [touch-action:pan-y]"
+      style={{ top: vp.top, height: vp.height }}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl"
-      >
-        <div className="mb-4 flex items-center justify-between">
+      <div role="dialog" aria-modal="true" className="mx-auto flex h-full w-full max-w-lg flex-col overflow-hidden bg-card">
+        <div className="flex shrink-0 items-center justify-between px-5 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))]">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button className="p-2 text-muted" onClick={onClose} aria-label="Fermer">✕</button>
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2">
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -150,7 +197,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export function Confirm({ title, message, onYes, onNo }: { title: string; message: string; onYes: () => void; onNo: () => void }) {
   return (
-    <Sheet title={title} onClose={onNo}>
+    <Sheet title={title} onClose={onNo} compact>
       <p className="mb-4 text-muted">{message}</p>
       <div className="flex gap-2">
         <button className={`${cls.danger} flex-1`} onClick={onYes}>Supprimer</button>
@@ -260,11 +307,12 @@ const ROW_BTN = 'flex w-full select-none items-center gap-3 px-4 py-3 text-left 
 export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d: Data; showDate?: boolean; onClick: () => void; onSwipe?: () => void }) {
   const a = d.accById.get(t.account_id)
   const catName = d.catById.get(t.category_id)?.name ?? '?'
+  const interest = t.category_id === INTEREST_CAT
   const { consumeClick, ...lpProps } = usePointing('transactions', t)
   return (
     <RowShell pointed={!!t.pointed} onSwipe={onSwipe}>
       <button {...lpProps} onClick={() => { if (!consumeClick()) onClick() }} className={ROW_BTN} aria-pressed={!!t.pointed}>
-        <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: d.colorOf(t.category_id) }} />
+        <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: interest ? 'var(--color-interest)' : d.colorOf(t.category_id) }} />
         <div className="min-w-0 flex-1">
           <div className="truncate">{t.note || catName}{t.pointed && <span className="sr-only"> (pointée)</span>}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -275,7 +323,7 @@ export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d:
             {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
           </div>
         </div>
-        <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={t.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
+        <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={interest ? 'signed' : t.kind === 'revenu' ? 'gain' : 'expense'} className={`font-medium ${interest ? 'text-interest' : ''}`} />
       </button>
     </RowShell>
   )
@@ -292,7 +340,7 @@ export function KindToggle({ value, onChange, transfer }: {
     <div className="flex rounded-xl bg-card2 p-1">
       {items.map(([k, label]) => (
         <button key={k} type="button" onClick={() => onChange(k)}
-          className={`flex-1 rounded-lg py-2 text-sm font-medium ${value === k ? 'bg-accent text-bg' : 'text-muted'}`}>{label}</button>
+          className={`flex-1 rounded-lg py-2 text-sm font-medium ${value === k ? (k === 'virement' ? 'bg-transfer text-bg' : 'bg-accent text-bg') : 'text-muted'}`}>{label}</button>
       ))}
     </div>
   )
@@ -328,7 +376,7 @@ const OPS: [string, string][] = [['+', '+'], ['-', '−'], ['*', '×'], ['/', '�
  * Champ numérique qui accepte des calculs (« 9+15 », « 12,5*2 ») et affiche le résultat en direct.
  * Le clavier numérique de l'iPhone n'a pas de touche « + » : des boutons + − × ÷ apparaissent pendant la saisie.
  */
-export function AmountInput({ value, onChange, currency, className = cls.input, placeholder, autoFocus, center }: {
+export function AmountInput({ value, onChange, currency, className = cls.input, placeholder, autoFocus, center, reserve }: {
   value: string
   onChange: (v: string) => void
   currency?: string
@@ -336,6 +384,7 @@ export function AmountInput({ value, onChange, currency, className = cls.input, 
   placeholder?: string
   autoFocus?: boolean
   center?: boolean
+  reserve?: boolean // garde la place des boutons et du résultat : rien ne bouge quand ils apparaissent
 }) {
   const [focus, setFocus] = useState(false)
   const ref = useRef<HTMLInputElement>(null)
@@ -350,8 +399,8 @@ export function AmountInput({ value, onChange, currency, className = cls.input, 
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => setFocus(true)}
         onBlur={() => window.setTimeout(() => setFocus(false), 250)} />
-      {focus && (
-        <div className={`mt-2 flex gap-2 ${center ? 'justify-center' : ''}`}>
+      {(focus || reserve) && (
+        <div className={`mt-2 flex gap-2 ${center ? 'justify-center' : ''} ${reserve ? 'h-9' : ''} ${focus ? '' : 'invisible'}`}>
           {OPS.map(([op, label]) => (
             <button key={op} type="button" tabIndex={-1} aria-label={`Opérateur ${label}`}
               onMouseDown={(e) => e.preventDefault()}
@@ -360,7 +409,9 @@ export function AmountInput({ value, onChange, currency, className = cls.input, 
           ))}
         </div>
       )}
-      {isCalc && shown && <div className="mt-1 text-sm font-medium text-accent">= {shown}</div>}
+      {reserve
+        ? <div className="mt-1 h-5 text-sm font-medium text-accent">{isCalc && shown ? `= ${shown}` : ''}</div>
+        : isCalc && shown && <div className="mt-1 text-sm font-medium text-accent">= {shown}</div>}
     </>
   )
-}
+}s
