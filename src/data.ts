@@ -11,7 +11,7 @@ export const today = () => {
   const d = new Date()
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
-export const toCents = (s: string) => Math.round(parseFloat(s.replace(',', '.')) * 100)
+export { toCents } from './calc' // accepte les calculs : "9+15", "12,5*2"…
 export const fromCents = (c: number) => (c / 100).toString()
 
 export function shiftMonth(m: string, delta: number) {
