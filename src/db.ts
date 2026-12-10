@@ -32,6 +32,7 @@ export interface Transaction extends Base {
   category_id: string
   note: string
   status: Status
+  cash_account_id?: string // si renseigné : retrait d'espèces vers ce compte
   recurring_id?: string | null // renseigné si l'opération vient d'une récurrence
   pointed?: boolean // pointée (vérifiée sur le relevé bancaire) : appui long sur la ligne
 }
