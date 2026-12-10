@@ -200,4 +200,68 @@ function AccountForm({ d, initial, onDone }: { d: Data; initial: Account | null;
     d.transfers.some((x) => x.from_id === initial.id || x.to_id === initial.id) ||
     d.recurrings.some((r) => r.account_id === initial.id || r.to_account_id === initial.id)
   )
-  const types = initial &&
+  const types = initial && !CREATABLE.includes(initial.type) ? [initial.type, ...CREATABLE] : CREATABLE
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return
+    const opening = toCents(balance || '0')
+    await save('accounts', {
+      id: initial?.id ?? uid(), updated_at: 0, deleted_at: null,
+      name: name.trim(), type, currency, opening_balance: Number.isNaN(opening) ? 0 : opening, opening_date: date,
+      bank: bank.trim() || undefined, color: color || undefined,
+    })
+    onDone()
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <input className={cls.input} placeholder="Nom (ex : Boursorama)" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <input list="banks-list" className={cls.input} placeholder={guessed ? `Banque : ${guessed} (détectée)` : 'Banque (ex : Boursorama)'}
+        value={bank} onChange={(e) => setBank(e.target.value)} />
+      <datalist id="banks-list">{bankOptions.map((b) => <option key={b} value={b} />)}</datalist>
+
+      <div>
+        <span className={cls.label}>Couleur</span>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-label="Aucune couleur" onClick={() => setColor('')}
+            className={`h-9 w-9 rounded-full bg-card2 text-muted ${color === '' ? 'ring-2 ring-accent' : ''}`}>∅</button>
+          {ACCOUNT_COLORS.map((c) => (
+            <button key={c} type="button" aria-label={`Couleur ${c}`} onClick={() => setColor(c)} style={{ background: c }}
+              className={`h-9 w-9 rounded-full ${color === c ? 'ring-2 ring-white ring-offset-2 ring-offset-card' : ''}`} />
+          ))}
+        </div>
+      </div>
+
+      <div className={`rounded-2xl p-4 ${color ? 'text-white' : 'bg-card2'}`} style={color ? { background: color } : undefined}>
+        <div className="font-medium">{name.trim() || 'Nom du compte'}</div>
+        <div className={`text-xs ${color ? 'text-white/75' : 'text-muted'}`}>{bank.trim() || guessed || 'Sans banque'} · {LABELS[type]}</div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <select className={cls.input} value={type} onChange={(e) => setType(e.target.value as AccountType)}>
+          {types.map((k) => <option key={k} value={k}>{LABELS[k]}</option>)}
+        </select>
+        <select className={`${cls.input} disabled:opacity-50`} value={currency} disabled={used} onChange={(e) => setCurrency(e.target.value)}>
+          {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+        </select>
+        <label><span className={cls.label}>Solde de départ</span>
+          <AmountInput value={balance} currency={currency} onChange={setBalance} /></label>
+        <label><span className={cls.label}>Au</span>
+          <input type="date" className={cls.input} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      </div>
+      {used && <p className="text-xs text-muted">La devise ne peut plus être changée : ce compte a déjà des opérations.</p>}
+      {(type === 'titres' || type === 'assurance_vie') && (
+        <p className="text-xs text-muted">Pour ce type de compte, mets à jour le solde de départ (et sa date) pour refléter la valeur actuelle.</p>
+      )}
+      <div className="flex gap-2">
+        <button className={`${cls.primary} flex-1`} type="submit">{initial ? 'Enregistrer' : 'Créer le compte'}</button>
+        {initial && !confirmDel && <button type="button" className={cls.danger} onClick={() => setConfirmDel(true)}>Supprimer</button>}
+        {initial && confirmDel && (
+          <button type="button" className={cls.danger} onClick={async () => { await removeAccount(initial); onDone() }}>Confirmer ?</button>
+        )}
+      </div>
+      {initial && confirmDel && <p className="text-xs text-muted">Ses opérations ne seront plus affichées.</p>}
+    </form>
+  )
+}
