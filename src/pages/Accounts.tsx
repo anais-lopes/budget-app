@@ -149,7 +149,7 @@ function AccountDetail({ a, d, onEdit }: { a: Account; d: Data; onEdit: () => vo
                 <div className="truncate">{m.label}</div>
                 <div className="text-xs text-muted">{fmtDay(m.date)}</div>
               </div>
-              <Money cents={m.cents} currency={a.currency} tone={m.transfer ? 'signed' : 'gain'} className="shrink-0 font-medium" />
+              <Money cents={m.cents} currency={a.currency} tone={m.transfer ? 'signed' : 'gain'} className={`shrink-0 font-medium ${m.transfer ? 'text-transfer' : ''}`} />
             </div>
           ))}
         </div>
