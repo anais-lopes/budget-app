@@ -8,11 +8,11 @@ import SwipeRow from '../../components/SwipeRow'
 /** Une couleur par type d'opération (barre, étiquette et montant). */
 export const KIND_COLOR: Record<PeaOpKind, string> = {
   versement: '#A78BFA', // violet : l'argent entre dans le PEA
-  achat: '#3985D6', // bleu
-  vente: '#F59E0B', // orange
-  dividende: '#35B58A', // vert : gain
-  frais: '#E16D75', // rouge : coût
-  retrait: '#F472B6', // rose : l'argent sort du PEA
+  achat: '#E16D75', // rouge
+  vente: '#35B58A', // vert
+  dividende: '#F59E0B', // orange
+  frais: '#3985D6', // bleu
+  retrait: '#6FB1F0', // bleu clair : l'argent sort du PEA
 }
 const ORDER: PeaOpKind[] = ['versement', 'achat', 'vente', 'dividende', 'frais', 'retrait']
 
