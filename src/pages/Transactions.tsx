@@ -178,7 +178,7 @@ export default function Transactions({ d, onEdit, onEditTr, onEditRec, onNewRec 
           {groups.map(([date, rows]) => (
             <div key={date}>
               <h3 className="mb-1 px-1 text-sm capitalize text-muted">{fmtDay(date)}</h3>
-              <Card className="divide-y divide-white/5 !py-1">
+              <Card className="divide-y divide-white/5 overflow-hidden !py-0">
                 {rows.map((it) => it.kind === 'tx'
                   ? <TxRow key={it.t.id} t={it.t} d={d} onClick={() => onEdit(it.t)} onSwipe={() => delTx(it.t)} />
                   : <TransferRow key={it.t.id} t={it.t} d={d} onClick={() => onEditTr(it.t)} onSwipe={() => delTr(it.t)} />)}
