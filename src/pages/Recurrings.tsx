@@ -66,7 +66,7 @@ export default function Recurrings({ d, onEdit, onNew }: { d: Data; onEdit: (r: 
                     {FREQ[r.freq]} · {!r.active ? 'en pause' : finished ? 'terminée' : `prochaine : ${fmtDay(next!)}`}
                   </div>
                 </div>
-                <Money cents={r.amount} currency={a?.currency ?? 'EUR'} tone={r.kind === 'revenu' ? 'gain' : 'expense'} className="font-medium" />
+                <Money cents={r.amount} currency={a?.currency ?? 'EUR'} tone={r.kind === 'revenu' ? 'gain' : r.kind === 'virement' ? undefined : 'expense'} className={`font-medium ${r.kind === 'virement' ? 'text-transfer' : ''}`} />
               </button>
             )
           })}
