@@ -3,6 +3,7 @@ import { save, type Status, type Transaction, type Transfer } from './db'
 import { fmtDay, type Data } from './data'
 import { fmtPrice } from './pea'
 import SwipeRow from './components/SwipeRow'
+import { evalAmount } from './calc'
 
 export type Tab = 'accueil' | 'transactions' | 'budgets' | 'investir' | 'plus'
 
@@ -299,4 +300,49 @@ export function TransferRow({ t, d, onClick, onSwipe }: { t: Transfer; d: Data; 
     </button>
   )
   return onSwipe ? <SwipeRow onSwipe={onSwipe}>{row}</SwipeRow> : row
+}
+
+/* ---------- champ montant avec calcul (9+15) ---------- */
+
+const OPS: [string, string][] = [['+', '+'], ['-', '−'], ['*', '×'], ['/', '÷']]
+
+/**
+ * Champ numérique qui accepte des calculs (« 9+15 », « 12,5*2 ») et affiche le résultat en direct.
+ * Le clavier numérique de l'iPhone n'a pas de touche « + » : des boutons + − × ÷ apparaissent pendant la saisie.
+ */
+export function AmountInput({ value, onChange, currency, className = cls.input, placeholder, autoFocus, center }: {
+  value: string
+  onChange: (v: string) => void
+  currency?: string
+  className?: string
+  placeholder?: string
+  autoFocus?: boolean
+  center?: boolean
+}) {
+  const [focus, setFocus] = useState(false)
+  const ref = useRef<HTMLInputElement>(null)
+  const v = evalAmount(value)
+  const isCalc = /[+\-*/x×÷()]/i.test(value.trim().replace(/^-/, ''))
+  const shown = v === null ? '' : currency
+    ? new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(Math.round(v * 100) / 100)
+    : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 4 }).format(v)
+  return (
+    <>
+      <input ref={ref} className={className} inputMode="decimal" placeholder={placeholder} value={value} autoFocus={autoFocus}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocus(true)}
+        onBlur={() => window.setTimeout(() => setFocus(false), 250)} />
+      {focus && (
+        <div className={`mt-2 flex gap-2 ${center ? 'justify-center' : ''}`}>
+          {OPS.map(([op, label]) => (
+            <button key={op} type="button" tabIndex={-1} aria-label={`Opérateur ${label}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { onChange(value + op); ref.current?.focus() }}
+              className="h-9 w-11 rounded-lg bg-card2 text-lg text-muted active:opacity-80">{label}</button>
+          ))}
+        </div>
+      )}
+      {isCalc && shown && <div className="mt-1 text-sm font-medium text-accent">= {shown}</div>}
+    </>
+  )
 }
