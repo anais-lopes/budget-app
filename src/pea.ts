@@ -3,6 +3,7 @@
  * Tous les montants sont en CENTIMES (entiers). Les cours sont en 1/10 000 € ("e4").
  */
 import type { FeeGrid, PeaAsset, PeaOp, PeaOpKind, PeaPlan } from './db'
+import { evalAmount } from './calc'
 
 /* ---------- paramètres légaux (à revérifier si la loi change) ---------- */
 
@@ -17,10 +18,7 @@ export const KINDS: Record<PeaOpKind, string> = {
 
 /* ---------- conversions & formats ---------- */
 
-export const num = (s: string) => {
-  const n = parseFloat(s.replace(',', '.'))
-  return Number.isFinite(n) ? n : 0
-}
+export const num = (s: string) => evalAmount(s) ?? 0 // accepte les calculs : "2*12,5"
 export const toE4 = (s: string) => Math.round(num(s) * 10000)
 export const fromE4 = (n: number) => String(n / 10000)
 /** Montant brut (centimes) d'une quantité à un cours donné. */
