@@ -13,6 +13,7 @@ import Budgets from './pages/Budgets'
 import More from './pages/More'
 import TransferForm from './TransferForm'
 import BottomNav from './BottomNav'
+import UpdatePrompt from './pwa/UpdatePrompt'
 
 type FormState = { tx: Transaction | null; rec: Recurring | null; repeat?: boolean }
 
@@ -112,6 +113,9 @@ export default function App() {
         </Sheet>
       )}
       </UndoProvider>
+        {tab === 'depenses' ? <Expenses /> : <Accounts />}
+      </div>
+      <UpdatePrompt />
     </Hidden.Provider>
   )
 }
