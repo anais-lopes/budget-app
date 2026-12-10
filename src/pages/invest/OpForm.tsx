@@ -3,7 +3,7 @@ import { remove, save, uid, type PeaOp, type PeaOpKind, type PeaPlan } from '../
 import { fromCents, toCents, today } from '../../data'
 import type { PeaData } from '../../peaData'
 import { feeFor, fromE4, gross, heldQty, KINDS, num, toE4, ttfFor } from '../../pea'
-import { cls, Money } from '../../ui'
+import { AmountInput, cls, Money } from '../../ui'
 import SecuritySuggest from '../../SecuritySuggest'
 
 const KIND_LIST: PeaOpKind[] = ['versement', 'achat', 'vente', 'dividende', 'retrait', 'frais']
@@ -87,7 +87,7 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
       {!trade && (
         <>
           <label className="block"><span className={cls.label}>Montant (€)</span>
-            <input className={cls.input} inputMode="decimal" value={amount} autoFocus onChange={(e) => { setAmount(e.target.value); setError('') }} /></label>
+            <AmountInput value={amount} autoFocus currency="EUR" onChange={(v) => { setAmount(v); setError('') }} /></label>
           <label className="block"><span className={cls.label}>Note</span>
             <input className={cls.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optionnel" /></label>
         </>
@@ -114,15 +114,15 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
           )}
           <div className="grid grid-cols-2 gap-3">
             <label><span className={cls.label}>Quantité</span>
-              <input className={cls.input} inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setError('') }} /></label>
+              <AmountInput value={qty} onChange={(v) => { setQty(v); setError('') }} /></label>
             <label><span className={cls.label}>Cours unitaire (€)</span>
-              <input className={cls.input} inputMode="decimal" value={price} onChange={(e) => { setPrice(e.target.value); setError('') }} /></label>
+              <AmountInput value={price} onChange={(v) => { setPrice(v); setError('') }} /></label>
             <label><span className={cls.label}>Frais de courtage (€)</span>
-              <input className={cls.input} inputMode="decimal" value={feesTouched ? fees : fromCents(autoFees)}
-                onChange={(e) => { setFees(e.target.value); setFeesTouched(true) }} /></label>
+              <AmountInput value={feesTouched ? fees : fromCents(autoFees)} currency="EUR"
+                onChange={(v) => { setFees(v); setFeesTouched(true) }} /></label>
             <label><span className={cls.label}>TTF (€)</span>
-              <input className={cls.input} inputMode="decimal" value={taxTouched ? tax : fromCents(autoTax)}
-                onChange={(e) => { setTax(e.target.value); setTaxTouched(true) }} /></label>
+              <AmountInput value={taxTouched ? tax : fromCents(autoTax)} currency="EUR"
+                onChange={(v) => { setTax(v); setTaxTouched(true) }} /></label>
           </div>
           <div className="rounded-xl bg-card2 p-3 text-sm">
             <div className="flex justify-between"><span className="text-muted">Montant brut</span><Money cents={g} /></div>
