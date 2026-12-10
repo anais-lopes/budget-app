@@ -90,11 +90,11 @@ export default function TransferForm({ initial, rec, repeatDefault, d, onClose, 
       <div className="text-center">
         <AmountInput
           className="w-full bg-transparent text-center text-5xl font-semibold outline-none placeholder:text-muted/40"
-          placeholder="0" value={amount} autoFocus center currency={from?.currency}
+          placeholder="0" value={amount} autoFocus center reserve currency={from?.currency}
           onChange={(v) => { setAmount(v); setError('') }}
         />
         <div className="text-sm text-muted">{from?.currency ?? ''}</div>
-        {error && <p className="mt-2 text-sm text-neg">{error}</p>}
+        <p className="mt-1 min-h-5 text-sm text-neg">{error}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
