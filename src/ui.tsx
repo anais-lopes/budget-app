@@ -414,4 +414,4 @@ export function AmountInput({ value, onChange, currency, className = cls.input, 
         : isCalc && shown && <div className="mt-1 text-sm font-medium text-accent">= {shown}</div>}
     </>
   )
-}s
+}
