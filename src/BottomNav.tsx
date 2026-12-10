@@ -24,15 +24,17 @@ export default function BottomNav({ tab, onTab, onAdd, alertCount }: {
   )
   return (
     <nav aria-label="Navigation principale"
-      className="fixed inset-x-3 bottom-[calc(0.875rem+env(safe-area-inset-bottom))] z-40 mx-auto grid h-[72px] max-w-md grid-cols-5 items-center justify-items-center rounded-full bg-card">
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/5 bg-card pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center justify-items-center">
       {item(TABS[0])}
       {item(TABS[1])}
       <button onClick={onAdd} aria-label="Ajouter une opération"
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-bg active:opacity-80">
-        <Icon name="plus" className="h-7 w-7" />
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-bg active:opacity-80">
+        <Icon name="plus" className="h-6 w-6" />
       </button>
       {item(TABS[2])}
       {item(TABS[3])}
+      </div>
     </nav>
   )
 }
