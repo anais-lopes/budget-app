@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
 import { save, type Status, type Transaction, type Transfer } from './db'
 import { fmtDay, type Data } from './data'
 import { fmtPrice } from './pea'
-import SwipeRow from './components/SwipeRow'
 import { evalAmount } from './calc'
+import SwipeRow from './components/SwipeRow'
 
 export type Tab = 'accueil' | 'transactions' | 'budgets' | 'investir' | 'plus'
 
