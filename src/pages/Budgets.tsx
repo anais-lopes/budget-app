@@ -4,6 +4,7 @@ import { avgSpent, history, monthBudget, type Ctx } from '../budget'
 import { Card, cls, Icon, LEVEL, Money, Row, Sheet } from '../ui'
 import BudgetForm from './budgets/BudgetForm'
 import HistoryChart from './budgets/HistoryChart'
+import Goals from './budgets/Goals'
 
 const LABEL = { ok: '', warn: 'Limite proche', over: 'Dépassé' }
 
@@ -12,6 +13,7 @@ export default function Budgets({ d }: { d: Data }) {
   const [month, setMonth] = useState(on.slice(0, 7))
   const [sel, setSel] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ catId: string | null } | null>(null)
+  const [view, setView] = useState<'budgets' | 'objectifs'>('budgets')
 
   const curs = useMemo(() => [...new Set([...d.accounts.map((a) => a.currency), ...d.budgets.map((b) => b.currency)])], [d.accounts, d.budgets])
   const cur = sel && curs.includes(sel) ? sel : curs[0] ?? 'EUR'
@@ -36,6 +38,14 @@ export default function Budgets({ d }: { d: Data }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex rounded-xl bg-card2 p-1">
+        {([['budgets', 'Budgets'], ['objectifs', 'Objectifs d’épargne']] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setView(k)}
+            className={`flex-1 rounded-lg py-2 text-sm font-medium ${view === k ? 'bg-accent text-bg' : 'text-muted'}`}>{label}</button>
+        ))}
+      </div>
+
+      {view === 'objectifs' ? <Goals d={d} /> : <>
       {/* Mois + devise */}
       <div className="flex items-center justify-between rounded-2xl bg-card p-2">
         <button className="p-2 text-muted" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent"><Icon name="left" /></button>
@@ -169,6 +179,7 @@ export default function Budgets({ d }: { d: Data }) {
           />
         </Sheet>
       )}
+      </>}
     </div>
   )
 }
