@@ -12,7 +12,8 @@
   --color-muted: #B4AFD6;
   --color-pos: #35B58A;
   --color-neg: #E16D75;
-  --color-transfer: #F59E0B; /* virements : orange */
+  --color-transfer: #C084FC; /* virements : violet */
+  --color-interest: #F59E0B; /* intérêts : orange */
 }
 
 :root { color-scheme: dark; }
