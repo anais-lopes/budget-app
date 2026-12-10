@@ -65,6 +65,7 @@ export interface Transfer extends Base {
   to_amount: number // CENTIMES
   note: string
   recurring_id?: string | null
+  pointed?: boolean // pointé (vérifié sur le relevé) : appui long sur la ligne
 }
 
 /**
