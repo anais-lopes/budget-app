@@ -59,7 +59,7 @@ export default function Cash({ d }: { d: Data }) {
         <button className="p-2 text-muted" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mois suivant"><Icon name="right" className="h-5 w-5" /></button>
       </div>
 
-      <Card className="divide-y divide-card2 py-0">
+      <Card className="divide-y divide-white/5 overflow-hidden py-0">
         {items.length === 0 && <p className="py-4 text-center text-sm text-muted">Aucun mouvement de cash ce mois-ci.</p>}
         {items.map((it) =>
           it.kind === 'tx'
