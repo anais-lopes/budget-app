@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { guessBroker } from './brokers'
 import { db, type Account, type Budget, type Category, type Recurring, type Transaction, type Transfer } from './db'
 
 /* ---------- dates & montants ---------- */
@@ -86,20 +87,19 @@ export function balanceOf(a: Account, txs: Transaction[], transfers: Transfer[],
   return b
 }
 
-/** Types de comptes comptés comme « investi » (le reste est « disponible »). */
+/** Types de comptes comptés comme « investi ». */
 export const INVESTED: Account['type'][] = ['pea', 'titres', 'assurance_vie']
 
-/** Avoirs par devise : disponible (hors PEA) / investi (PEA). */
-export function assetsByCurrency(accounts: Account[], txs: Transaction[], transfers: Transfer[]) {
-  const m = new Map<string, { dispo: number; investi: number }>()
-  for (const a of accounts) {
-    const e = m.get(a.currency) ?? { dispo: 0, investi: 0 }
-    if (INVESTED.includes(a.type)) e.investi += balanceOf(a, txs, transfers)
-    else e.dispo += balanceOf(a, txs, transfers)
-    m.set(a.currency, e)
-  }
-  return [...m.entries()]
-}
+/** Trois familles d'avoirs : disponible (courant, espèces…), épargné (livrets), investi (PEA, titres, assurance-vie). */
+export type Bucket = 'dispo' | 'epargne' | 'investi'
+export const BUCKETS: [Bucket, string][] = [['dispo', 'Disponible'], ['epargne', 'Épargné'], ['investi', 'Investi']]
+export const bucketOf = (t: Account['type']): Bucket => (t === 'epargne' ? 'epargne' : INVESTED.includes(t) ? 'investi' : 'dispo')
+export type Totals = Record<Bucket, number>
+export const ZERO_TOTALS = (): Totals => ({ dispo: 0, epargne: 0, investi: 0 })
+export const sumTotals = (t: Totals) => t.dispo + t.epargne + t.investi
+
+/** Banque d'un compte : celle saisie, sinon devinée d'après le nom (ex : « Livret A Boursorama »). */
+export const bankOf = (a: Pick<Account, 'name' | 'bank'>) => a.bank?.trim() || guessBroker(a.name)?.short || ''
 
 /** Total par devise (à appeler sur une liste déjà filtrée : dépenses OU revenus). */
 export function sumByCurrency(list: Transaction[], accById: Map<string, Account>) {
