@@ -64,6 +64,7 @@ export default function TransferForm({ initial, rec, repeatDefault, d, onClose, 
     await save('transfers', {
       id: initial?.id ?? uid(), updated_at: 0, deleted_at: null, date, from_id: fromId, to_id: toId,
       amount: amt, to_amount: toAmount, note, recurring_id: initial?.recurring_id ?? null,
+      pointed: initial?.pointed ?? false,
     })
     onClose()
   }
