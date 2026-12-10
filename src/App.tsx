@@ -17,7 +17,10 @@ const BADGE: Record<Status, string> = {
   a_rembourser: 'bg-rose-200 text-rose-950',
   remboursement_attendu: 'bg-sky-200 text-sky-950',
 }
-const TYPES: Record<AccountType, string> = { courant: 'Compte courant', epargne: 'Épargne', pea: 'PEA', especes: 'Espèces' }
+const TYPES: Record<AccountType, string> = {
+  courant: 'Compte courant', epargne: 'Épargne', pea: 'PEA', especes: 'Espèces',
+  titres: 'Compte-titres', assurance_vie: 'Assurance-vie', autre: 'Autre',
+}
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD']
 const WITHDRAWAL_COLOR = '#0ea5e9'
 
