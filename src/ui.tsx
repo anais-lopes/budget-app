@@ -64,7 +64,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     <UndoCtx.Provider value={offer}>
       {children}
       {item && (
-        <div className="fixed inset-x-4 bottom-[calc(100px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg items-center justify-between rounded-xl bg-card2 px-4 py-3 shadow-lg">
+        <div className="fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg items-center justify-between rounded-xl bg-card2 px-4 py-3 shadow-lg">
           <span>{item.label}</span>
           <button className="font-semibold text-accent" onClick={async () => { await item.undo(); setItem(null) }}>Annuler</button>
         </div>
@@ -289,14 +289,14 @@ export function TransferRow({ t, d, onClick, onSwipe }: { t: Transfer; d: Data; 
   const cross = !!from && !!to && from.currency !== to.currency
   const row = (
     <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
-      <span className="h-9 w-1 shrink-0 rounded-full bg-muted/50" />
+      <span className="h-9 w-1 shrink-0 rounded-full bg-transfer" />
       <div className="min-w-0 flex-1">
         <div className="truncate">⇄ {from?.name ?? '?'} → {to?.name ?? '?'}</div>
         <div className="mt-0.5 text-xs text-muted">Virement{t.note ? ` · ${t.note}` : ''}{t.recurring_id ? ' · ↻' : ''}</div>
       </div>
       <div className="text-right">
-        <Money cents={t.amount} currency={from?.currency ?? 'EUR'} className="font-medium" />
-        {cross && <div className="text-xs text-muted">→ <Money cents={t.to_amount} currency={to!.currency} /></div>}
+        <Money cents={t.amount} currency={from?.currency ?? 'EUR'} className="font-medium text-transfer" />
+        {cross && <div className="text-xs text-transfer/80">→ <Money cents={t.to_amount} currency={to!.currency} /></div>}
       </div>
     </button>
   )
