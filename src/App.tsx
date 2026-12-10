@@ -112,10 +112,8 @@ export default function App() {
           <TransferForm initial={trForm} rec={null} d={d} onClose={() => setTrForm(null)} />
         </Sheet>
       )}
-      </UndoProvider>
-        {tab === 'depenses' ? <Expenses /> : <Accounts />}
-      </div>
       <UpdatePrompt />
+      </UndoProvider>
     </Hidden.Provider>
   )
 }
