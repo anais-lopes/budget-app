@@ -3,7 +3,7 @@ import { remove, save, uid, type Frequency, type Recurring, type Transfer } from
 import { fromCents, toCents, today, type Data } from './data'
 import { generateDue, lastOnOrBefore } from './recurring'
 import RecurrenceFields, { RepeatSwitch } from './RecurrenceFields'
-import { cls, KindToggle } from './ui'
+import { AmountInput, cls, KindToggle } from './ui'
 
 /**
  * Virement entre deux de tes comptes (ponctuel ou récurrent).
