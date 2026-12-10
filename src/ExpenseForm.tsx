@@ -4,7 +4,7 @@ import { fromCents, toCents, today, type Data } from './data'
 import { generateDue, lastOnOrBefore } from './recurring'
 import RecurrenceFields, { RepeatSwitch } from './RecurrenceFields'
 import TransferForm from './TransferForm'
-import { cls, KindToggle, STATUS } from './ui'
+import { AmountInput, cls, KindToggle, STATUS } from './ui'
 
 /**
  * Formulaire de dépense / revenu : ponctuel ou récurrent.
@@ -12,13 +12,15 @@ import { cls, KindToggle, STATUS } from './ui'
  *  - rec     : récurrence existante à modifier
  *  - dup     : transaction à dupliquer (champs préremplis, nouvelle opération datée d'aujourd'hui)
  *  - repeatDefault : ouvre directement en mode « récurrente »
+ *  - startWithdrawal : ouvre directement en mode « retrait d'espèces » (virement vers un compte Espèces)
  * À la création, l'onglet « Virement » bascule sur TransferForm.
  */
-export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClose, onDuplicate }: {
+export default function ExpenseForm({ initial, rec, dup, repeatDefault, startWithdrawal, d, onClose, onDuplicate }: {
   initial: Transaction | null
   rec: Recurring | null
   dup?: Transaction | null
   repeatDefault?: boolean
+  startWithdrawal?: boolean
   d: Data
   onClose: () => void
   onDuplicate?: (t: Transaction) => void
@@ -31,7 +33,11 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
   const [kind, setKind] = useState<TxKind | 'virement'>(baseKind)
   const [amount, setAmount] = useState(base ? fromCents(base.amount) : '')
   const [date, setDate] = useState(initial?.date ?? rec?.start_date ?? today())
-  const [accountId, setAccountId] = useState(base?.account_id ?? accounts[0].id)
+  const [withdrawal, setWithdrawal] = useState(!!startWithdrawal)
+  const [cashId, setCashId] = useState('')
+  const [accountId, setAccountId] = useState(
+    base?.account_id ?? (startWithdrawal ? accounts.find((a) => a.type !== 'especes')?.id : undefined) ?? accounts[0].id,
+  )
   const [categoryId, setCategoryId] = useState(base?.category_id ?? catsOf(baseKind)[0]?.id ?? '')
   const [note, setNote] = useState(base?.note ?? '')
   const [status, setStatus] = useState<Status>(initial?.status ?? 'normal')
@@ -45,6 +51,20 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
   const canToggleRepeat = !initial && !rec
   const currency = accounts.find((a) => a.id === accountId)?.currency ?? 'EUR'
 
+  // Retrait d'espèces : enregistré comme un virement (compte bancaire → compte Espèces), pas comme une dépense
+  const isW = withdrawal && kind === 'depense' && canToggleRepeat
+  const sources = isW ? accounts.filter((a) => a.type !== 'especes') : accounts
+  const cashOptions = accounts.filter((a) => a.type === 'especes' && a.currency === currency && a.id !== accountId)
+  const cashEff = cashOptions.some((a) => a.id === cashId) ? cashId : cashOptions[0]?.id ?? ''
+
+  function toggleWithdrawal(on: boolean) {
+    setWithdrawal(on)
+    if (on && accounts.find((a) => a.id === accountId)?.type === 'especes') {
+      const first = accounts.find((a) => a.type !== 'especes')
+      if (first) setAccountId(first.id)
+    }
+  }
+
   function changeKind(k: TxKind | 'virement') {
     setKind(k)
     if (k !== 'virement' && !catsOf(k).some((c) => c.id === categoryId)) setCategoryId(catsOf(k)[0]?.id ?? '')
@@ -57,8 +77,18 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
     e.preventDefault()
     const cents = toCents(amount)
     if (!cents || cents <= 0) return setError('Saisis un montant valide.')
-    if (!categoryId) return setError('Choisis une catégorie.')
     const k = kind as TxKind
+
+    if (isW) {
+      if (sources.length === 0) return setError('Un retrait part d’un compte bancaire : crée-en un dans « Plus ».')
+      if (!cashEff) return setError(`Crée d’abord un compte Espèces en ${currency} dans « Plus ».`)
+      await save('transfers', {
+        id: uid(), updated_at: 0, deleted_at: null, date, from_id: accountId, to_id: cashEff,
+        amount: cents, to_amount: cents, note: note || 'Retrait', recurring_id: null,
+      })
+      return onClose()
+    }
+    if (!categoryId) return setError('Choisis une catégorie.')
 
     if (repeat) {
       if (endDate && endDate < date) return setError('La date de fin est avant la première échéance.')
@@ -93,16 +123,24 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
     <form onSubmit={submit} className="space-y-4">
       <KindToggle value={kind} onChange={changeKind} transfer={canToggleRepeat} />
 
+      {canToggleRepeat && kind === 'depense' && (
+        <label className="flex items-center gap-3">
+          <input type="checkbox" className="h-5 w-5 accent-accent" checked={withdrawal} onChange={(e) => toggleWithdrawal(e.target.checked)} />
+          <span className="text-sm">Retrait d’espèces</span>
+        </label>
+      )}
+
       <div className="text-center">
-        <input
+        <AmountInput
           className={`w-full bg-transparent text-center text-5xl font-semibold outline-none placeholder:text-muted/40 ${kind === 'revenu' ? 'text-pos' : ''}`}
-          inputMode="decimal" placeholder="0" value={amount} autoFocus
-          onChange={(e) => { setAmount(e.target.value); setError('') }}
+          placeholder="0" value={amount} autoFocus center currency={currency}
+          onChange={(v) => { setAmount(v); setError('') }}
         />
         <div className="text-sm text-muted">{currency}</div>
         {error && <p className="mt-2 text-sm text-neg">{error}</p>}
       </div>
 
+      {!isW && (
       <div>
         <span className={cls.label}>Catégorie</span>
         <div className="flex flex-wrap gap-2">
@@ -115,18 +153,28 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
           ))}
         </div>
       </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <label>
-          <span className={cls.label}>Compte</span>
+          <span className={cls.label}>{isW ? 'Retiré depuis' : 'Compte'}</span>
           <select className={cls.input} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+            {sources.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
           </select>
         </label>
         <label>
           <span className={cls.label}>{repeat ? 'À partir du' : 'Date'}</span>
           <input type="date" className={cls.input} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
+        {isW && (
+          <label className="col-span-2">
+            <span className={cls.label}>Vers (espèces)</span>
+            <select className={cls.input} value={cashEff} onChange={(e) => setCashId(e.target.value)}>
+              {cashOptions.length === 0 && <option value="">Aucun compte Espèces en {currency}</option>}
+              {cashOptions.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
       <label className="block">
@@ -134,7 +182,7 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
         <input className={cls.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optionnel" />
       </label>
 
-      {!repeat && (
+      {!repeat && !isW && (
         <label className="block">
           <span className={cls.label}>Statut</span>
           <select className={cls.input} value={status} onChange={(e) => setStatus(e.target.value as Status)}>
@@ -143,8 +191,10 @@ export default function ExpenseForm({ initial, rec, dup, repeatDefault, d, onClo
         </label>
       )}
 
-      {canToggleRepeat && <RepeatSwitch on={repeat} onToggle={() => setRepeat(!repeat)} />}
-      {repeat && <RecurrenceFields freq={freq} setFreq={setFreq} endDate={endDate} setEndDate={setEndDate} editing={!!rec} active={active} setActive={setActive} />}
+      {isW && <p className="text-xs text-muted">Un retrait est un virement vers ton compte Espèces : il ne compte pas comme une dépense.</p>}
+
+      {canToggleRepeat && !isW && <RepeatSwitch on={repeat} onToggle={() => setRepeat(!repeat)} />}
+      {repeat && !isW && <RecurrenceFields freq={freq} setFreq={setFreq} endDate={endDate} setEndDate={setEndDate} editing={!!rec} active={active} setActive={setActive} />}
 
       {initial?.recurring_id && (
         <p className="text-xs text-muted">↻ Générée par une opération récurrente : seule cette échéance est modifiée.</p>
