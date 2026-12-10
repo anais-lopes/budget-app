@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { removeAccount, save, uid, type Account, type AccountType } from '../db'
-import { balanceOf, fmtDay, shiftMonth, signed, toCents, today, fromCents, type Data } from '../data'
+import { balanceOf, bankOf, fmtDay, shiftMonth, signed, toCents, today, fromCents, type Data } from '../data'
 import { AmountInput, Card, cls, Confirm, Money, Sheet } from '../ui'
 import SwipeRow from '../components/SwipeRow'
 import { guessBroker } from '../brokers'
@@ -15,9 +15,6 @@ const CURRENCIES = ['EUR', 'AED', 'USD', 'GBP', 'CHF', 'CAD']
 // Teintes assez foncées pour que le texte blanc reste lisible
 const ACCOUNT_COLORS = ['#6D4AE0', '#1F6FB5', '#0E8A8A', '#2E8B57', '#B4457A', '#C2662D', '#C0392B', '#475569']
 const BANK_SUGGESTIONS = ['Boursorama', 'Fortuneo', 'Trade Republic']
-
-/** Banque d'un compte : celle saisie, sinon devinée d'après le nom (ex : « Livret A Boursorama »). */
-const bankOf = (a: Pick<Account, 'name' | 'bank'>) => a.bank?.trim() || guessBroker(a.name)?.short || ''
 
 function groupByBank(accounts: Account[]) {
   const m = new Map<string, { key: string; label: string; accs: Account[] }>()
