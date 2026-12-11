@@ -2,10 +2,10 @@ import { db, type Row, type TableName } from '../db'
 
 /** Toutes les tables synchronisées/sauvegardées (chaque ligne a id, updated_at et deleted_at). */
 const TABLES: TableName[] = [
-  'accounts', 'categories', 'transactions', 'recurrings', 'budgets', 'transfers', 'goals',
+  'accounts', 'categories', 'transactions', 'recurrings', 'budgets', 'transfers', 'goals', 'trips',
   'pea_plans', 'pea_assets', 'pea_ops',
 ]
-const SCHEMA = 6 // version de la base (db.ts) au moment de l'écriture de ce fichier
+const SCHEMA = 7 // version de la base (db.ts) au moment de l'écriture de ce fichier
 
 export interface Snapshot {
   app: 'budget-app'
