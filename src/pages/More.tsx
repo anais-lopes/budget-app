@@ -1,6 +1,6 @@
 import type { Transaction } from '../db'
 import type { Data } from '../data'
-import { Card } from '../ui'
+import { Card, cls, HIDE_MODES, type HideMode } from '../ui'
 import Accounts from './Accounts'
 import Cash from './Cash'
 import Interests from './Interests'
@@ -8,7 +8,7 @@ import Categories from './Categories'
 import Backup from './Backup'
 import Trips from './Trips'
 
-export default function More({ d, hidden, setHidden, onEdit }: { d: Data; hidden: boolean; setHidden: (v: boolean) => void; onEdit: (t: Transaction) => void }) {
+export default function More({ d, hidden, setHidden, onEdit }: { d: Data; hidden: HideMode; setHidden: (v: HideMode) => void; onEdit: (t: Transaction) => void }) {
   return (
     <div className="space-y-6">
       <Cash d={d} />
@@ -21,16 +21,16 @@ export default function More({ d, hidden, setHidden, onEdit }: { d: Data; hidden
 
       <Categories d={d} />
 
-      <Card>
-        <button className="flex w-full items-center justify-between text-left" onClick={() => setHidden(!hidden)} role="switch" aria-checked={hidden}>
-          <div>
-            <div className="font-medium">Mode confidentiel</div>
-            <div className="text-sm text-muted">Masque tous les montants</div>
-          </div>
-          <span className={`flex h-7 w-12 items-center rounded-full p-1 transition-colors ${hidden ? 'bg-accent' : 'bg-card2'}`}>
-            <span className={`h-5 w-5 rounded-full bg-white transition-transform ${hidden ? 'translate-x-5' : ''}`} />
-          </span>
-        </button>
+      <Card className="space-y-3">
+        <div>
+          <div className="font-medium">Mode confidentiel</div>
+          <div className="text-sm text-muted">Floute le total des avoirs, ou tous les montants</div>
+        </div>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Mode confidentiel">
+          {HIDE_MODES.map(([m, label]) => (
+            <button key={m} role="radio" aria-checked={hidden === m} className={cls.chip(hidden === m)} onClick={() => setHidden(m)}>{label}</button>
+          ))}
+        </div>
       </Card>
 
       <Backup />
