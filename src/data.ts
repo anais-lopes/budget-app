@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { guessBroker } from './brokers'
-import { db, type Account, type Budget, type Category, type Goal, type Recurring, type Transaction, type Transfer } from './db'
+import { db, type Account, type Budget, type Category, type Goal, type Recurring, type Transaction, type Transfer, type Trip } from './db'
 
 /* ---------- dates & montants ---------- */
 
@@ -48,14 +48,17 @@ export function useData() {
   const bud = useRows<Budget>(() => db.budgets.filter((b) => !b.deleted_at).toArray())
   const trf = useRows<Transfer>(() => db.transfers.filter((t) => !t.deleted_at).toArray())
   const gl = useRows<Goal>(() => db.goals.filter((g) => !g.deleted_at).toArray())
+  const tr = useRows<Trip>(() => db.trips.filter((t) => !t.deleted_at).toArray())
 
-  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined && bud !== undefined && trf !== undefined && gl !== undefined
+  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined && bud !== undefined && trf !== undefined && gl !== undefined && tr !== undefined
   const accounts = acc ?? EMPTY
   const cats = cat ?? EMPTY
   const recurrings = rec ?? EMPTY
   const budgets = bud ?? EMPTY
   const transfers = trf ?? EMPTY
   const goals = gl ?? EMPTY
+  // Voyages : le plus récent en premier
+  const trips = useMemo(() => [...(tr ?? EMPTY)].sort((a, b) => b.start.localeCompare(a.start)), [tr])
 
   // Ignore les dépenses dont le compte a été supprimé
   const txs = useMemo(() => {
@@ -67,7 +70,9 @@ export function useData() {
   const catById = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats])
   const colorOf = (id: string) => catById.get(id)?.color ?? '#5E7FA8'
 
-  return { loaded, accounts, cats, txs, recurrings, budgets, transfers, goals, accById, catById, colorOf }
+  const tripById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips])
+
+  return { loaded, accounts, cats, txs, recurrings, budgets, transfers, goals, trips, accById, catById, tripById, colorOf }
 }
 export type Data = ReturnType<typeof useData>
 
@@ -111,6 +116,29 @@ export function sumByCurrency(list: Transaction[], accById: Map<string, Account>
     m.set(cur, (m.get(cur) ?? 0) + t.amount)
   }
   return [...m.entries()]
+}
+
+/* ---------- voyages ---------- */
+
+/** Voyage en cours à une date (le plus récent si plusieurs se chevauchent). */
+export const activeTrip = (trips: Trip[], on = today()) => trips.find((t) => t.start <= on && on <= t.end) ?? null
+
+/** Nombre de jours d'un voyage, bornes incluses. */
+export function tripDays(t: Pick<Trip, 'start' | 'end'>) {
+  const d = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))
+  return Math.round((d(t.end) - d(t.start)) / 86_400_000) + 1
+}
+
+/** Une dépense de voyage : rattachée à un voyage, ou classée dans une catégorie de voyage. */
+export const isTripTx = (t: Transaction, catById: Map<string, Category>) => !!t.trip_id || !!catById.get(t.category_id)?.trip
+
+/** Montant en devise étrangère, ex : « 2 000 JPY » (sans planter si le code devise est inconnu). */
+export function fmtFx(cents: number, currency: string) {
+  try {
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, currencyDisplay: 'code' }).format(cents / 100)
+  } catch {
+    return `${(cents / 100).toLocaleString('fr-FR')} ${currency}`
+  }
 }
 
 /** Libellé d'une récurrence (les virements n'ont pas de catégorie). */
