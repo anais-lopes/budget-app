@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { removePlan, save, uid, type FeeGrid, type PeaPlan } from '../../db'
 import { today } from '../../data'
 import { num } from '../../pea'
-import { BROKERS, TTF_BP, getBroker, guessBroker } from '../../brokers'
+import { BROKERS, getBroker, guessBroker } from '../../brokers'
 import { cls } from '../../ui'
 
 const r = (n: number, d = 4) => Math.round(n * 10 ** d) / 10 ** d
@@ -25,7 +25,6 @@ export default function PlanForm({ initial, onClose }: { initial: PeaPlan | null
   const [tier, setTier] = useState<{ upTo: number; fee: number } | null>(
     grid0.tier_up_to && grid0.tier_fee !== undefined ? { upTo: grid0.tier_up_to, fee: grid0.tier_fee } : null,
   )
-  const [ttf, setTtf] = useState(initial ? String(initial.ttf_bp / 100) : '0,4')
   const [confirmDel, setConfirmDel] = useState(false)
 
   function applyGrid(g: FeeGrid) {
@@ -38,7 +37,6 @@ export default function PlanForm({ initial, onClose }: { initial: PeaPlan | null
     const b = getBroker(id)
     if (!b) return
     applyGrid(b.grid)
-    setTtf(String(TTF_BP / 100))
     if (name.trim() === '' || name === 'Mon PEA') setName(`PEA ${b.name.split(' ')[0]}`)
   }
 
@@ -56,7 +54,7 @@ export default function PlanForm({ initial, onClose }: { initial: PeaPlan | null
     }
     await save('pea_plans', {
       id: initial?.id ?? uid(), updated_at: 0, deleted_at: null,
-      name: name.trim(), opened_on: openedOn, fees, ttf_bp: r(num(ttf) * 100),
+      name: name.trim(), opened_on: openedOn, fees, ttf_bp: 0, // ttf_bp : champ historique, plus utilisé
       broker: broker || undefined,
     })
     onClose()
@@ -88,7 +86,8 @@ export default function PlanForm({ initial, onClose }: { initial: PeaPlan | null
           </div>
         </div>
         <p className="mb-3 text-xs text-muted">
-          {b ? 'Grille du courtier choisi. ' : 'Reporte la grille de ton courtier : '}frais = fixe + pourcentage du montant, borné par un minimum et un maximum.
+          {b ? 'Grille du courtier choisi. ' : 'Reporte la grille de ton courtier : '}courtage = fixe + pourcentage du montant, borné par un minimum et un maximum.
+          La commission éventuelle se saisit sur chaque ordre.
         </p>
         <div className="grid grid-cols-2 gap-3">
           <label><span className={cls.label}>Fixe (€)</span><input className={cls.input} inputMode="decimal" value={fixed} onChange={(e) => edit(setFixed)(e.target.value)} /></label>
@@ -102,13 +101,6 @@ export default function PlanForm({ initial, onClose }: { initial: PeaPlan | null
           </p>
         )}
       </div>
-
-      <label className="block"><span className={cls.label}>Taxe sur les transactions financières (%)</span>
-        <input className={cls.input} inputMode="decimal" value={ttf} onChange={(e) => setTtf(e.target.value)} />
-        <span className="mt-1 block text-xs text-muted">
-          Due à l’achat sur les grandes actions françaises (détecté automatiquement quand tu choisis le titre dans la liste). Taux de 0,4 % en 2026.
-        </span>
-      </label>
 
       <div className="flex gap-2">
         <button className={`${cls.primary} flex-1`} type="submit">Enregistrer</button>
