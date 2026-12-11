@@ -7,6 +7,7 @@ import Interests from './Interests'
 import Categories from './Categories'
 import Backup from './Backup'
 import Trips from './Trips'
+import Warranties from './Warranties'
 
 export default function More({ d, hidden, setHidden, onEdit }: { d: Data; hidden: HideMode; setHidden: (v: HideMode) => void; onEdit: (t: Transaction) => void }) {
   return (
@@ -14,6 +15,8 @@ export default function More({ d, hidden, setHidden, onEdit }: { d: Data; hidden
       <Cash d={d} />
 
       <Trips d={d} onEdit={onEdit} />
+
+      <Warranties d={d} />
 
       <Accounts d={d} />
 
