@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { INTEREST_CAT, save, type Status, type Transaction, type Transfer } from './db'
-import { fmtDay, type Data } from './data'
+import { fmtDay, fmtFx, type Data } from './data'
 import { fmtPrice } from './pea'
 import { evalAmount } from './calc'
 import SwipeRow from './components/SwipeRow'
@@ -304,10 +304,12 @@ function usePointing(table: 'transactions' | 'transfers', row: Transaction | Tra
 
 const ROW_BTN = 'flex w-full select-none items-center gap-3 px-4 py-3 text-left [-webkit-touch-callout:none]'
 
-export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d: Data; showDate?: boolean; onClick: () => void; onSwipe?: () => void }) {
+export function TxRow({ t, d, showDate, hideTrip, onClick, onSwipe }: { t: Transaction; d: Data; showDate?: boolean; hideTrip?: boolean; onClick: () => void; onSwipe?: () => void }) {
   const a = d.accById.get(t.account_id)
   const catName = d.catById.get(t.category_id)?.name ?? '?'
   const interest = t.category_id === INTEREST_CAT
+  const trip = t.trip_id && !hideTrip ? d.tripById.get(t.trip_id) : undefined
+  const hidden = useContext(Hidden)
   const { consumeClick, ...lpProps } = usePointing('transactions', t)
   return (
     <RowShell pointed={!!t.pointed} onSwipe={onSwipe}>
@@ -319,11 +321,15 @@ export function TxRow({ t, d, showDate, onClick, onSwipe }: { t: Transaction; d:
             <span>
               {a?.color && <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: a.color }} />}
               {showDate ? `${fmtDay(t.date)} · ` : ''}{a?.name}{t.recurring_id ? ' · ↻' : ''}
+              {trip && <> · ✈ {trip.name}</>}
             </span>
             {t.status !== 'normal' && <span className={`rounded px-1.5 py-0.5 ${BADGE[t.status]}`}>{STATUS[t.status]}</span>}
           </div>
         </div>
-        <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={interest ? 'signed' : t.kind === 'revenu' ? 'gain' : 'expense'} className={`font-medium ${interest ? 'text-interest' : ''}`} />
+        <div className="shrink-0 text-right">
+          <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={interest ? 'signed' : t.kind === 'revenu' ? 'gain' : 'expense'} className={`font-medium ${interest ? 'text-interest' : ''}`} />
+          {!!t.fx_amount && t.fx_currency && <div className="text-xs text-muted">{hidden ? '••••' : fmtFx(t.fx_amount, t.fx_currency)}</div>}
+        </div>
       </button>
     </RowShell>
   )
