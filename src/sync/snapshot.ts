@@ -1,11 +1,12 @@
 import { db, type Row, type TableName } from '../db'
 
-/** Toutes les tables synchronisées/sauvegardées (chaque ligne a id, updated_at et deleted_at). */
+/** Toutes les tables synchronisées/sauvegardées (chaque ligne a id, updated_at et deleted_at).
+ *  Les photos des garanties (warranty_photos) n'y sont volontairement PAS : elles vivent sur Drive. */
 const TABLES: TableName[] = [
-  'accounts', 'categories', 'transactions', 'recurrings', 'budgets', 'transfers', 'goals', 'trips',
+  'accounts', 'categories', 'transactions', 'recurrings', 'budgets', 'transfers', 'goals', 'trips', 'warranties',
   'pea_plans', 'pea_assets', 'pea_ops',
 ]
-const SCHEMA = 7 // version de la base (db.ts) au moment de l'écriture de ce fichier
+const SCHEMA = 8 // version de la base (db.ts) au moment de l'écriture de ce fichier
 
 export interface Snapshot {
   app: 'budget-app'
