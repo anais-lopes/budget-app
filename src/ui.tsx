@@ -9,7 +9,30 @@ export type Tab = 'accueil' | 'transactions' | 'budgets' | 'investir' | 'plus'
 
 /* ---------- mode confidentiel ---------- */
 
-export const Hidden = createContext(false)
+/**
+ * Mode confidentiel :
+ *  - 'off'   : tout est visible
+ *  - 'total' : seul le total des avoirs (accueil) est flouté
+ *  - 'all'   : tous les montants sont floutés
+ */
+export type HideMode = 'off' | 'total' | 'all'
+export const HIDE_MODES: [HideMode, string][] = [['off', 'Tout afficher'], ['total', 'Masquer le total'], ['all', 'Tout masquer']]
+export const Hidden = createContext<HideMode>('off')
+
+/** Flou appliqué aux montants masqués (le texte reste en place : la mise en page ne bouge pas). */
+const BLUR = 'select-none blur-[0.4em] transition-[filter] duration-200' // en em : plus fort sur les gros montants
+
+/** Faut-il masquer ce montant ? `total` = montant du total des avoirs. */
+export function useIsHidden(total = false) {
+  const mode = useContext(Hidden)
+  return mode === 'all' || (mode === 'total' && total)
+}
+
+/** Texte quelconque flouté en mode confidentiel. */
+export function Blur({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const hidden = useIsHidden()
+  return <span className={`${hidden ? BLUR : ''} ${className}`} aria-hidden={hidden || undefined}>{children}</span>
+}
 
 /**
  * tone :
@@ -17,31 +40,31 @@ export const Hidden = createContext(false)
  *  - 'gain'    : valeur signée → "+" vert / "−" rouge
  *  - 'signed'  : valeur signée → "+" / "−" sans couleur
  */
-export function Money({ cents, currency = 'EUR', className = '', tone }: {
+export function Money({ cents, currency = 'EUR', className = '', tone, total = false }: {
   cents: number
   currency?: string
   className?: string
   tone?: 'expense' | 'gain' | 'signed'
+  total?: boolean // montant du total des avoirs (masqué aussi en mode « Masquer le total »)
 }) {
-  const hidden = useContext(Hidden)
+  const hidden = useIsHidden(total)
   const value = tone === 'expense' ? 0 - cents : cents
   const color =
     tone === 'expense' ? 'text-neg'
     : tone === 'gain' ? (cents > 0 ? 'text-pos' : cents < 0 ? 'text-neg' : '')
     : ''
-  const text = hidden
-    ? '••••'
-    : new Intl.NumberFormat('fr-FR', {
-        style: 'currency', currency,
-        signDisplay: tone === 'gain' || tone === 'signed' ? 'exceptZero' : 'auto',
-      }).format(value / 100)
-  return <span className={`${color} ${className}`}>{text}</span>
+  const text = new Intl.NumberFormat('fr-FR', {
+    style: 'currency', currency,
+    signDisplay: tone === 'gain' || tone === 'signed' ? 'exceptZero' : 'auto',
+  }).format(value / 100)
+  return hidden
+    ? <span className={`${color} ${className} ${BLUR}`} aria-label="Montant masqué" role="img">{text}</span>
+    : <span className={`${color} ${className}`}>{text}</span>
 }
 
 /** Cours unitaire (4 décimales), masqué en mode confidentiel. */
 export function Price({ e4, className = '' }: { e4: number; className?: string }) {
-  const hidden = useContext(Hidden)
-  return <span className={className}>{hidden ? '••••' : fmtPrice(e4)}</span>
+  return <Blur className={className}>{fmtPrice(e4)}</Blur>
 }
 
 
@@ -309,7 +332,6 @@ export function TxRow({ t, d, showDate, hideTrip, onClick, onSwipe }: { t: Trans
   const catName = d.catById.get(t.category_id)?.name ?? '?'
   const interest = t.category_id === INTEREST_CAT
   const trip = t.trip_id && !hideTrip ? d.tripById.get(t.trip_id) : undefined
-  const hidden = useContext(Hidden)
   const { consumeClick, ...lpProps } = usePointing('transactions', t)
   return (
     <RowShell pointed={!!t.pointed} onSwipe={onSwipe}>
@@ -328,7 +350,7 @@ export function TxRow({ t, d, showDate, hideTrip, onClick, onSwipe }: { t: Trans
         </div>
         <div className="shrink-0 text-right">
           <Money cents={t.amount} currency={a?.currency ?? 'EUR'} tone={interest ? 'signed' : t.kind === 'revenu' ? 'gain' : 'expense'} className={`font-medium ${interest ? 'text-interest' : ''}`} />
-          {!!t.fx_amount && t.fx_currency && <div className="text-xs text-muted">{hidden ? '••••' : fmtFx(t.fx_amount, t.fx_currency)}</div>}
+          {!!t.fx_amount && t.fx_currency && <div className="text-xs text-muted"><Blur>{fmtFx(t.fx_amount, t.fx_currency)}</Blur></div>}
         </div>
       </button>
     </RowShell>
