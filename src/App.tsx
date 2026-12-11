@@ -4,7 +4,7 @@ import { today, useData } from './data'
 import { generateDue } from './recurring'
 import { allAlerts } from './budget'
 import { usePea } from './peaData'
-import { Card, Hidden, Icon, Sheet, UndoProvider, type Tab } from './ui'
+import { Card, Hidden, HIDE_MODES, Icon, Sheet, UndoProvider, cls, type HideMode, type Tab } from './ui'
 import ExpenseForm from './ExpenseForm'
 import Home from './pages/Home'
 import Transactions from './pages/Transactions'
@@ -31,9 +31,15 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('accueil')
   const [form, setForm] = useState<FormState | null>(null)
   const [trForm, setTrForm] = useState<Transfer | null>(null)
-  const [hidden, setHidden] = useState(() => localStorage.getItem('hidden') === '1')
+  const [hidden, setHidden] = useState<HideMode>(() => {
+    try {
+      const v = localStorage.getItem('hidden')
+      return v === '1' ? 'all' : v === 'total' || v === 'all' ? v : 'off' // '1' = ancien mode « tout masquer »
+    } catch { return 'off' }
+  })
+  const [hideMenu, setHideMenu] = useState(false)
 
-  useEffect(() => localStorage.setItem('hidden', hidden ? '1' : '0'), [hidden])
+  useEffect(() => { try { localStorage.setItem('hidden', hidden) } catch { /* stockage indisponible */ } }, [hidden])
 
   // Génère les échéances récurrentes arrivées à terme : au démarrage, puis à chaque retour dans l'appli
   useEffect(() => {
@@ -74,8 +80,8 @@ export default function App() {
             <h1 className="text-2xl font-semibold">{TABS.find((t) => t.id === tab)!.label}</h1>
           </div>
           <div className="flex items-center gap-2">
-            <button className="rounded-full bg-card p-3 text-muted" onClick={() => setHidden(!hidden)} aria-label="Mode confidentiel">
-              <Icon name={hidden ? 'eyeoff' : 'eye'} className="h-5 w-5" />
+            <button className={`rounded-full bg-card p-3 ${hidden === 'off' ? 'text-muted' : 'text-accent'}`} onClick={() => setHideMenu(true)} aria-label="Mode confidentiel">
+              <Icon name={hidden === 'off' ? 'eye' : 'eyeoff'} className="h-5 w-5" />
             </button>
             <button className={`rounded-full bg-card p-3 ${tab === 'plus' ? 'text-ink' : 'text-muted'}`} onClick={() => setTab('plus')}
               aria-label="Plus" aria-current={tab === 'plus' ? 'page' : undefined}>
@@ -114,6 +120,18 @@ export default function App() {
       )}
       <UpdatePrompt />
       </UndoProvider>
+      {hideMenu && (
+        <Sheet title="Mode confidentiel" compact onClose={() => setHideMenu(false)}>
+          <div className="space-y-2">
+            {HIDE_MODES.map(([m, label]) => (
+              <button key={m} className={`${m === hidden ? cls.primary : cls.ghost} w-full text-left`}
+                onClick={() => { setHidden(m); setHideMenu(false) }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
     </Hidden.Provider>
   )
 }
