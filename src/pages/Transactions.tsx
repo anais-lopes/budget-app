@@ -154,7 +154,8 @@ export default function Transactions({ d, onEdit, onEditTr, onEditRec, onNewRec 
                 <label><span className={cls.label}>Catégorie</span>
                   <select className={cls.input} value={catId} onChange={(e) => setCatId(e.target.value)}>
                     <option value="">Toutes</option>
-                    <optgroup label="Dépenses">{d.cats.filter((c) => (c.kind ?? 'depense') === 'depense').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+                    <optgroup label="Dépenses">{d.cats.filter((c) => (c.kind ?? 'depense') === 'depense' && !c.trip).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+                    <optgroup label="Voyage">{d.cats.filter((c) => c.trip).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
                     <optgroup label="Revenus">{d.cats.filter((c) => c.kind === 'revenu').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
                   </select></label>
                 <label><span className={cls.label}>Montant min.</span>
