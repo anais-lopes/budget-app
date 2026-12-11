@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { guessBroker } from './brokers'
-import { db, type Account, type Budget, type Category, type Goal, type Recurring, type Transaction, type Transfer, type Trip } from './db'
+import { db, type Account, type Budget, type Category, type Goal, type Recurring, type Transaction, type Transfer, type Trip, type Warranty } from './db'
 
 /* ---------- dates & montants ---------- */
 
@@ -49,8 +49,9 @@ export function useData() {
   const trf = useRows<Transfer>(() => db.transfers.filter((t) => !t.deleted_at).toArray())
   const gl = useRows<Goal>(() => db.goals.filter((g) => !g.deleted_at).toArray())
   const tr = useRows<Trip>(() => db.trips.filter((t) => !t.deleted_at).toArray())
+  const wr = useRows<Warranty>(() => db.warranties.filter((w) => !w.deleted_at).toArray())
 
-  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined && bud !== undefined && trf !== undefined && gl !== undefined && tr !== undefined
+  const loaded = acc !== undefined && cat !== undefined && tx !== undefined && rec !== undefined && bud !== undefined && trf !== undefined && gl !== undefined && tr !== undefined && wr !== undefined
   const accounts = acc ?? EMPTY
   const cats = cat ?? EMPTY
   const recurrings = rec ?? EMPTY
@@ -59,6 +60,9 @@ export function useData() {
   const goals = gl ?? EMPTY
   // Voyages : le plus récent en premier
   const trips = useMemo(() => [...(tr ?? EMPTY)].sort((a, b) => b.start.localeCompare(a.start)), [tr])
+
+  // Garanties : la plus proche de sa fin en premier
+  const warranties = useMemo(() => [...(wr ?? EMPTY)].sort((a, b) => a.end.localeCompare(b.end)), [wr])
 
   // Ignore les dépenses dont le compte a été supprimé
   const txs = useMemo(() => {
@@ -72,7 +76,7 @@ export function useData() {
 
   const tripById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips])
 
-  return { loaded, accounts, cats, txs, recurrings, budgets, transfers, goals, trips, accById, catById, tripById, colorOf }
+  return { loaded, accounts, cats, txs, recurrings, budgets, transfers, goals, trips, warranties, accById, catById, tripById, colorOf }
 }
 export type Data = ReturnType<typeof useData>
 
@@ -121,6 +125,16 @@ export function sumByCurrency(list: Transaction[], accById: Map<string, Account>
 /* ---------- voyages ---------- */
 
 /** Voyage en cours à une date (le plus récent si plusieurs se chevauchent). */
+/** Nombre de jours entre aujourd'hui et une date 'YYYY-MM-DD' (négatif si passée). */
+export function daysUntil(date: string, from = today()) {
+  const ms = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))
+  return Math.round((ms(date) - ms(from)) / 86_400_000)
+}
+
+/** Garanties qui se terminent dans les `days` prochains jours (rappel à l'ouverture de l'appli). */
+export const warrantiesEndingSoon = (list: Warranty[], days = 30) =>
+  list.filter((w) => { const n = daysUntil(w.end); return n >= 0 && n <= days })
+
 export const activeTrip = (trips: Trip[], on = today()) => trips.find((t) => t.start <= on && on <= t.end) ?? null
 
 /** Nombre de jours d'un voyage, bornes incluses. */
