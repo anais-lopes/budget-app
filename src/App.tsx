@@ -31,6 +31,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('accueil')
   const [form, setForm] = useState<FormState | null>(null)
   const [trForm, setTrForm] = useState<Transfer | null>(null)
+  const [peaAdd, setPeaAdd] = useState(0) // incrémenté par le + quand on est dans l'onglet Investir
   const [hidden, setHidden] = useState<HideMode>(() => {
     try {
       const v = localStorage.getItem('hidden')
@@ -67,7 +68,11 @@ export default function App() {
 
   const editTx = (t: Transaction) => setForm({ tx: t, rec: null })
 
-  const add = () => (d.accounts.length === 0 ? setTab('plus') : setForm({ tx: null, rec: null }))
+  // Bouton + : opération du PEA dans l'onglet Investir, opération bancaire partout ailleurs
+  const add = () =>
+    tab === 'investir' ? setPeaAdd((n) => n + 1)
+    : d.accounts.length === 0 ? setTab('plus')
+    : setForm({ tx: null, rec: null })
 
   return (
     <Hidden.Provider value={hidden}>
@@ -94,7 +99,7 @@ export default function App() {
         ) : tab === 'transactions' ? (
           d.accounts.length === 0 ? <Card className="text-center text-muted">Crée d’abord un compte dans « Plus ».</Card> : <Transactions d={d} onEdit={editTx} onEditTr={setTrForm} onEditRec={(r) => setForm({ tx: null, rec: r })} onNewRec={() => setForm({ tx: null, rec: null, repeat: true })} />
         ) : tab === 'investir' ? (
-          <Invest p={p} />
+          <Invest p={p} addSignal={peaAdd} />
         ) : tab === 'plus' ? (
           <More d={d} onEdit={editTx} />
         ) : (
@@ -102,7 +107,7 @@ export default function App() {
         )}
       </div>
 
-      <BottomNav tab={tab} onTab={setTab} onAdd={add} alertCount={alertCount} />
+      <BottomNav tab={tab} onTab={(t) => { setTab(t); setPeaAdd(0) }} onAdd={add} alertCount={alertCount} />
 
       {form && (
         <Sheet
