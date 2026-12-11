@@ -1,13 +1,15 @@
 import type { Transaction } from '../db'
 import type { Data } from '../data'
+import type { PeaData } from '../peaData'
 import Accounts from './Accounts'
 import Interests from './Interests'
 import Categories from './Categories'
 import Backup from './Backup'
+import Export from './Export'
 import Trips from './Trips'
 import Warranties from './Warranties'
 
-export default function More({ d, onEdit }: { d: Data; onEdit: (t: Transaction) => void }) {
+export default function More({ d, p, onEdit }: { d: Data; p: PeaData; onEdit: (t: Transaction) => void }) {
   return (
     <div className="space-y-6">
       <Trips d={d} onEdit={onEdit} />
@@ -19,6 +21,8 @@ export default function More({ d, onEdit }: { d: Data; onEdit: (t: Transaction) 
       <Interests d={d} />
 
       <Categories d={d} />
+
+      <Export d={d} p={p} />
 
       <Backup />
 
