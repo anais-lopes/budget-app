@@ -119,10 +119,10 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
         <p className="text-sm text-muted">Total des avoirs</p>
         {total.map(([cur, t]) => (
           <div key={cur} className="mt-1">
-            <Money cents={sumTotals(t)} currency={cur} className="text-4xl font-semibold" />
+            <Money cents={sumTotals(t)} currency={cur} total className="text-4xl font-semibold" />
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {BUCKETS.filter(([b]) => t[b] !== 0).map(([b, label]) => (
-                <span key={b}><span className="text-muted">{label} </span><Money cents={t[b]} currency={cur} /></span>
+                <span key={b}><span className="text-muted">{label} </span><Money cents={t[b]} currency={cur} total /></span>
               ))}
             </div>
           </div>
