@@ -3,7 +3,14 @@ import { remove, save, uid, type Category, type TxKind } from '../db'
 import { PALETTE, type Data } from '../data'
 import { Card, cls, Sheet } from '../ui'
 
-type Editing = { cat: Category | null; kind: TxKind }
+type Section = TxKind | 'voyage'
+type Editing = { cat: Category | null; kind: Section }
+
+const TITLES: Record<Section, string> = {
+  depense: 'Catégories de dépenses',
+  revenu: 'Catégories de revenus',
+  voyage: 'Catégories de voyage',
+}
 
 export default function Categories({ d }: { d: Data }) {
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -12,12 +19,14 @@ export default function Categories({ d }: { d: Data }) {
 
   return (
     <div className="space-y-5">
-      {(['depense', 'revenu'] as const).map((kind) => {
-        const list = d.cats.filter((c) => (c.kind ?? 'depense') === kind)
+      {(['depense', 'voyage', 'revenu'] as const).map((kind) => {
+        const list = kind === 'voyage'
+          ? d.cats.filter((c) => c.trip)
+          : d.cats.filter((c) => (c.kind ?? 'depense') === kind && !c.trip)
         return (
           <div key={kind} className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{kind === 'depense' ? 'Catégories de dépenses' : 'Catégories de revenus'}</h2>
+              <h2 className="text-lg font-semibold">{TITLES[kind]}</h2>
               <button className="text-sm text-accent" onClick={() => setEditing({ cat: null, kind })}>+ Nouvelle</button>
             </div>
             <Card className="divide-y divide-white/5 !py-1">
@@ -48,7 +57,7 @@ export default function Categories({ d }: { d: Data }) {
 }
 
 function CategoryForm({ initial, kind, used, nextColor, onClose }: {
-  initial: Category | null; kind: TxKind; used: number; nextColor: string; onClose: () => void
+  initial: Category | null; kind: Section; used: number; nextColor: string; onClose: () => void
 }) {
   const [name, setName] = useState(initial?.name ?? '')
   const [color, setColor] = useState(initial?.color ?? nextColor)
@@ -58,7 +67,12 @@ function CategoryForm({ initial, kind, used, nextColor, onClose }: {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) return setError('Donne un nom à la catégorie.')
-    await save('categories', { id: initial?.id ?? uid(), updated_at: 0, deleted_at: null, name: name.trim(), color, kind: initial?.kind ?? kind })
+    const trip = initial ? !!initial.trip : kind === 'voyage'
+    await save('categories', {
+      id: initial?.id ?? uid(), updated_at: 0, deleted_at: null, name: name.trim(), color,
+      kind: initial?.kind ?? (kind === 'voyage' ? 'depense' : kind),
+      ...(trip ? { trip: true } : {}),
+    })
     onClose()
   }
 
