@@ -1,0 +1,4 @@
+# Un ticker par ligne : les titres dont l'appli affiche le cours en direct.
+# Même ticker que dans l'appli. Euronext Paris : sans suffixe (CW8, PSP5, AI…).
+# Autre place : suffixe Yahoo Finance (SAP.DE, ASML.AS…).
+CW8
