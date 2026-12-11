@@ -2,7 +2,7 @@ import type { FeeGrid } from './db'
 
 /**
  * Grilles de courtage PEA préconfigurées (offres standard, Euronext).
- * Vérifiées fin 2026 : à revérifier sur le site du courtier de temps en temps.
+ * À revérifier sur le site du courtier de temps en temps.
  * Pour en ajouter un : une ligne dans BROKERS (montants en centimes, pourcentage en points de base).
  */
 export interface Broker {
@@ -13,9 +13,6 @@ export interface Broker {
   match: RegExp // sert à deviner le courtier d'après le nom du PEA
   grid: FeeGrid
 }
-
-/** TTF : 0,4 % à l'achat sur les actions françaises > 1 Md€ (en points de base). */
-export const TTF_BP = 40
 
 export const BROKERS: Broker[] = [
   {
