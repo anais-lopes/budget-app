@@ -158,11 +158,32 @@ export interface Trip extends Base {
   local_currency: string | null // devise du pays, proposée pour « montant en devise » (ex : 'JPY')
 }
 
+/**
+ * Garantie d'un achat : la photo du ticket est gardée sur l'appareil (table `warranty_photos`, jamais exportée)
+ * et envoyée dans le dossier visible « Garanties » de ton Google Drive. Seules ces infos-ci sont synchronisées.
+ */
+export interface Warranty extends Base {
+  name: string // nom libre, aussi utilisé comme nom du fichier sur Drive
+  end: string // fin de garantie 'YYYY-MM-DD' (incluse)
+  purchase_date: string | null
+  store: string | null
+  price: number | null // CENTIMES (EUR)
+  has_photo: boolean // une photo a été prise (sur cet appareil ou un autre)
+  drive_file_id: string | null // null = photo pas encore envoyée sur Drive
+  drive_name: string | null // nom du fichier actuellement sur Drive (pour le renommer si le nom change)
+}
+
+/** Photo compressée d'une garantie : reste sur l'appareil, hors synchro et hors sauvegarde JSON. */
+export interface WarrantyPhoto {
+  id: string // = id de la garantie
+  blob: Blob
+}
+
 /** Catégorie de revenu des intérêts (identifiant fixe : fusionne entre appareils). */
 export const INTEREST_CAT = 'cat-revenu-interets'
 
-export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp | Goal | Trip
-export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'goals' | 'trips' | 'pea_plans' | 'pea_assets' | 'pea_ops'
+export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp | Goal | Trip | Warranty
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'goals' | 'trips' | 'warranties' | 'pea_plans' | 'pea_assets' | 'pea_ops'
 
 // File d'attente des modifications à envoyer lors de la prochaine synchro
 export interface OutboxOp {
@@ -184,6 +205,8 @@ class AppDB extends Dexie {
   transfers!: Table<Transfer, string>
   goals!: Table<Goal, string>
   trips!: Table<Trip, string>
+  warranties!: Table<Warranty, string>
+  warranty_photos!: Table<WarrantyPhoto, string>
   outbox!: Table<OutboxOp, string>
   constructor() {
     super('budget-app')
@@ -214,6 +237,8 @@ class AppDB extends Dexie {
     this.version(6).stores({ goals: 'id, updated_at' })
     // Version 7 : voyages (les opérations existantes ne changent pas : trip_id est simplement absent)
     this.version(7).stores({ trips: 'id, start, updated_at' })
+    // Version 8 : garanties (+ photos des tickets, stockées seulement sur l'appareil)
+    this.version(8).stores({ warranties: 'id, end, updated_at', warranty_photos: 'id' })
   }
 }
 export const db = new AppDB()
@@ -257,6 +282,12 @@ export async function removeTrip(trip: Trip) {
   const txs = await db.transactions.filter((t) => !t.deleted_at && t.trip_id === trip.id).toArray()
   for (const t of txs) await save('transactions', { ...t, trip_id: null })
   await remove('trips', trip)
+}
+
+/** Supprime une garantie et sa photo locale. La copie sur Google Drive, elle, est conservée. */
+export async function removeWarranty(w: Warranty) {
+  await remove('warranties', w)
+  await db.warranty_photos.delete(w.id)
 }
 
 /** Supprime un PEA et ses opérations. */
