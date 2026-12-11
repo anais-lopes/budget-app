@@ -1,3 +1,4 @@
+import type { Transaction } from '../db'
 import type { Data } from '../data'
 import { Card } from '../ui'
 import Accounts from './Accounts'
@@ -5,11 +6,14 @@ import Cash from './Cash'
 import Interests from './Interests'
 import Categories from './Categories'
 import Backup from './Backup'
+import Trips from './Trips'
 
-export default function More({ d, hidden, setHidden }: { d: Data; hidden: boolean; setHidden: (v: boolean) => void }) {
+export default function More({ d, hidden, setHidden, onEdit }: { d: Data; hidden: boolean; setHidden: (v: boolean) => void; onEdit: (t: Transaction) => void }) {
   return (
     <div className="space-y-6">
       <Cash d={d} />
+
+      <Trips d={d} onEdit={onEdit} />
 
       <Accounts d={d} />
 
