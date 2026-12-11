@@ -2,8 +2,8 @@
  * Moteur de calcul PEA — fonctions pures, sans React ni base de données.
  * Tous les montants sont en CENTIMES (entiers). Les cours sont en 1/10 000 € ("e4").
  *
- * Frais d'un ordre = frais de courtage (grille du courtier) + commission (saisie).
- * La commission est stockée dans le champ `tax` des opérations (nom conservé pour les données existantes).
+ * Frais d'un ordre = un seul montant « tout compris » (courtage + TTF…), stocké dans `fees`.
+ * Le champ `tax` n'est plus rempli ; il est encore additionné pour les anciennes opérations.
  */
 import type { FeeGrid, PeaAsset, PeaOp, PeaOpKind, PeaPlan } from './db'
 import { evalAmount } from './calc'
@@ -69,7 +69,7 @@ export interface Summary {
   deposits: number
   withdrawals: number
   dividends: number
-  costs: number // courtage + commissions + frais de tenue payés
+  costs: number // frais des ordres (tout compris) + frais de tenue payés
   realized: number
   positions: Position[]
   sales: Sale[]
@@ -174,9 +174,8 @@ export function cashEffect(o: PeaOp) {
 
 export interface Sim {
   gross: number
-  fees: number // courtage
-  tax: number // commission
-  costPct: number // (courtage + commission) / brut
+  fees: number // frais tout compris de l'ordre
+  costPct: number // frais / brut
   total: number // achat : somme débitée ; vente : somme nette créditée
   // achat
   cashAfter?: number
@@ -196,7 +195,7 @@ export interface Sim {
 
 export function simulate(p: {
   plan: PeaPlan
-  commission: number // centimes, saisie manuelle (appliquée à chaque ordre)
+  feesOverride?: number // centimes : frais tout compris saisis ; sinon estimés avec la grille
   side: 'achat' | 'vente'
   qty: number
   priceE4: number
@@ -205,28 +204,28 @@ export function simulate(p: {
   cash: number
   on: string
 }): Sim {
-  const { plan, side, qty, priceE4, held, commission } = p
+  const { plan, side, qty, priceE4, held } = p
   const g = gross(qty, priceE4)
-  const fees = feeFor(plan.fees, g)
+  const fees = p.feesOverride ?? feeFor(plan.fees, g)
   const rate = taxRateBp(plan, p.on)
-  const base = { gross: g, fees, tax: commission, costPct: g > 0 ? (fees + commission) / g : 0 }
+  const base = { gross: g, fees, costPct: g > 0 ? fees / g : 0 }
   const hq = held?.qty ?? 0
   const hc = held?.cost ?? 0
 
   if (side === 'achat') {
-    const total = g + fees + commission
+    const total = g + fees
     const newQty = hq + qty
     const newCost = hc + total
-    // seuil d'équilibre : mêmes courtage + commission supposés à la revente
+    // seuil d'équilibre : frais de revente estimés avec la grille du courtier
     let be = newQty > 0 ? newCost / newQty : 0
-    for (let i = 0; i < 8 && newQty > 0; i++) be = (newCost + feeFor(plan.fees, Math.round(newQty * be)) + commission) / newQty
+    for (let i = 0; i < 8 && newQty > 0; i++) be = (newCost + feeFor(plan.fees, Math.round(newQty * be))) / newQty
     const out: Sim = {
       ...base, total, cashAfter: p.cash - total, enough: p.cash - total >= 0,
       newQty, newPru: newQty > 0 ? newCost / newQty : 0, breakEvenE4: Math.round(be * 100),
     }
     if (p.targetE4 && p.targetE4 > 0 && newQty > 0) {
       const gT = gross(newQty, p.targetE4)
-      const net = gT - feeFor(plan.fees, gT) - commission
+      const net = gT - feeFor(plan.fees, gT)
       const gain = net - newCost
       const taxEst = gain > 0 ? Math.round((gain * rate) / 10000) : 0
       out.target = { net, gain, pct: newCost > 0 ? gain / newCost : 0, taxEst, gainAfterTax: gain - taxEst }
@@ -234,7 +233,7 @@ export function simulate(p: {
     return out
   }
 
-  const total = g - fees - commission
+  const total = g - fees
   const costBasis = hq <= EPS ? 0 : qty >= hq - EPS ? hc : Math.round((hc * qty) / hq)
   const gain = total - costBasis
   return {
@@ -244,13 +243,13 @@ export function simulate(p: {
   }
 }
 
-/** Plus grand nombre entier de titres achetables avec un budget, courtage et commission inclus. */
-export function maxQty(plan: PeaPlan, priceE4: number, budget: number, commission = 0) {
+/** Plus grand nombre entier de titres achetables avec un budget, frais inclus (grille, ou montant fixe saisi). */
+export function maxQty(plan: PeaPlan, priceE4: number, budget: number, feesOverride?: number) {
   if (priceE4 <= 0 || budget <= 0) return 0
   let q = Math.floor(budget / (priceE4 / 100))
   for (let i = 0; i < 200 && q > 0; i++, q--) {
     const g = gross(q, priceE4)
-    if (g + feeFor(plan.fees, g) + commission <= budget) return q
+    if (g + (feesOverride ?? feeFor(plan.fees, g)) <= budget) return q
   }
   return 0
 }
