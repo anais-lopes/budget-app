@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
 import type { Transaction } from '../db'
 import {
-  balanceOf, bankOf, bucketOf, BUCKETS, isIncome, monthLabel, shiftMonth, sumByCurrency, sumTotals, today, ZERO_TOTALS,
+  activeTrip, balanceOf, bankOf, bucketOf, BUCKETS, isIncome, monthLabel, shiftMonth, sumByCurrency, sumTotals, today, tripDays, ZERO_TOTALS,
   type Data, type Totals,
 } from '../data'
 import type { PeaData } from '../peaData'
 import { summarize } from '../pea'
 import { getBroker, guessBroker } from '../brokers'
 import { Card, Money, STATUS, BADGE, type Tab } from '../ui'
+import { TripBudgetBar, tripDayNumber, tripTotals } from './Trips'
 
 type ByCur = Map<string, Totals>
 interface BankGroup { key: string; label: string; color?: string; byCur: ByCur; hasAccounts: boolean }
@@ -78,6 +79,10 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
   )
   const curs = [...new Set([...inc.keys(), ...exp.keys()])]
 
+  /* ---------- voyage en cours ---------- */
+  const trip = activeTrip(d.trips)
+  const tripNow = useMemo(() => (trip ? tripTotals(trip, d) : null), [trip, d])
+
   const todo = (['a_verifier', 'a_rembourser', 'remboursement_attendu'] as const)
     .map((s) => ({ s, n: txs.filter((t) => t.status === s).length }))
     .filter((x) => x.n > 0)
@@ -95,6 +100,20 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
 
   return (
     <div className="space-y-4">
+      {/* Voyage en cours (n'apparaît que pendant un voyage) */}
+      {trip && tripNow && (
+        <button className="block w-full text-left" onClick={() => goTo('plus')}>
+          <Card className="space-y-2 ring-1 ring-accent/40">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="truncate font-semibold">✈ {trip.name}</span>
+              <span className="shrink-0 text-muted">Jour {tripDayNumber(trip)} / {tripDays(trip)}</span>
+            </div>
+            <Money cents={tripNow.spent} currency={trip.currency} className="text-2xl font-semibold" />
+            {trip.budget ? <TripBudgetBar spent={tripNow.spent} budget={trip.budget} currency={trip.currency} /> : null}
+          </Card>
+        </button>
+      )}
+
       {/* Total des avoirs */}
       <Card className="bg-gradient-to-br from-brand to-card">
         <p className="text-sm text-muted">Total des avoirs</p>
