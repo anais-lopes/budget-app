@@ -87,7 +87,7 @@ export default function PlanForm({ initial, onClose }: { initial: PeaPlan | null
         </div>
         <p className="mb-3 text-xs text-muted">
           {b ? 'Grille du courtier choisi. ' : 'Reporte la grille de ton courtier : '}courtage = fixe + pourcentage du montant, borné par un minimum et un maximum.
-          La commission éventuelle se saisit sur chaque ordre.
+          Ces frais pré-remplissent le champ « Frais tout compris » de chaque ordre, à ajuster d’après ton relevé (TTF incluse).
         </p>
         <div className="grid grid-cols-2 gap-3">
           <label><span className={cls.label}>Fixe (€)</span><input className={cls.input} inputMode="decimal" value={fixed} onChange={(e) => edit(setFixed)(e.target.value)} /></label>
