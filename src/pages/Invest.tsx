@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { removePlan, type PeaOp, type PeaPlan } from '../db'
 import type { PeaData } from '../peaData'
 import { summarize } from '../pea'
@@ -14,7 +14,7 @@ import PlanManage from './invest/PlanManage'
 type Sub = 'portefeuille' | 'operations' | 'simulateur'
 const SUBS: [Sub, string][] = [['portefeuille', 'Portefeuille'], ['operations', 'Opérations'], ['simulateur', 'Simulateur']]
 
-export default function Invest({ p }: { p: PeaData }) {
+export default function Invest({ p, addSignal }: { p: PeaData; addSignal: number }) {
   const [planId, setPlanId] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>('portefeuille')
   const [planForm, setPlanForm] = useState<PeaPlan | 'new' | null>(null)
@@ -25,6 +25,13 @@ export default function Invest({ p }: { p: PeaData }) {
   const plan = p.plans.find((x) => x.id === planId) ?? p.plans[0]
   const s = useMemo(() => (plan ? summarize(plan, p.ops, p.assets) : null), [plan, p.ops, p.assets])
 
+  // Bouton + de la barre du bas : nouvelle opération dans le PEA affiché (ou création du PEA s'il n'y en a pas)
+  useEffect(() => {
+    if (addSignal === 0) return
+    if (plan) setOpForm('new')
+    else setPlanForm('new')
+  }, [addSignal]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!p.loaded) return null
 
   if (!plan || !s)
@@ -33,7 +40,7 @@ export default function Invest({ p }: { p: PeaData }) {
         <Card className="py-10 text-center">
           <p className="mb-1 text-lg font-medium">Mon PEA</p>
           <p className="mb-4 text-muted">
-            Suis tes versements, tes achats et tes ventes, avec les frais de courtage et les commissions, et connais ta plus-value exacte.
+            Suis tes versements, tes achats et tes ventes, frais compris, et connais ta plus-value exacte.
           </p>
           <button className={cls.primary} onClick={() => setPlanForm('new')}>Créer mon PEA</button>
         </Card>
@@ -74,7 +81,7 @@ export default function Invest({ p }: { p: PeaData }) {
         ))}
       </div>
 
-      {sub === 'portefeuille' && <Portfolio plan={plan} s={s} onAddOp={() => setOpForm('new')} />}
+      {sub === 'portefeuille' && <Portfolio plan={plan} s={s} p={p} />}
       {sub === 'operations' && <Operations p={p} plan={plan} onEdit={setOpForm} />}
       {sub === 'simulateur' && <Simulator p={p} plan={plan} s={s} />}
 
