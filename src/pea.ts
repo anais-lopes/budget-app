@@ -1,6 +1,9 @@
 /**
  * Moteur de calcul PEA — fonctions pures, sans React ni base de données.
  * Tous les montants sont en CENTIMES (entiers). Les cours sont en 1/10 000 € ("e4").
+ *
+ * Frais d'un ordre = frais de courtage (grille du courtier) + commission (saisie).
+ * La commission est stockée dans le champ `tax` des opérations (nom conservé pour les données existantes).
  */
 import type { FeeGrid, PeaAsset, PeaOp, PeaOpKind, PeaPlan } from './db'
 import { evalAmount } from './calc'
@@ -31,7 +34,7 @@ export const fmtPct = (r: number) => `${r > 0 ? '+' : ''}${(r * 100).toFixed(1).
 export const fmtRate = (bp: number) => `${(bp / 100).toFixed(2).replace('.', ',').replace(/,?0+$/, '')} %`
 export const fmtDate = (d: string) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).toLocaleDateString('fr-FR')
 
-/* ---------- frais ---------- */
+/* ---------- frais de courtage ---------- */
 
 export function feeFor(grid: FeeGrid, grossCents: number) {
   if (grossCents <= 0) return 0
@@ -41,10 +44,6 @@ export function feeFor(grid: FeeGrid, grossCents: number) {
   if (grid.max > 0 && f > grid.max) f = grid.max
   return f
 }
-
-/** TTF : uniquement à l'achat, uniquement sur les titres concernés. */
-export const ttfFor = (plan: Pick<PeaPlan, 'ttf_bp'>, asset: Pick<PeaAsset, 'ttf'> | null | undefined, side: 'achat' | 'vente', grossCents: number) =>
-  side === 'achat' && asset?.ttf ? Math.round((grossCents * plan.ttf_bp) / 10000) : 0
 
 /* ---------- fiscalité (estimation) ---------- */
 
@@ -58,7 +57,7 @@ export const taxRateBp = (plan: Pick<PeaPlan, 'opened_on'>, on: string) => (isAf
 export interface Position {
   asset: PeaAsset
   qty: number
-  cost: number // prix de revient total, frais et TTF inclus
+  cost: number // prix de revient total, courtage et commission inclus
   pru: number // prix de revient unitaire, en centimes par titre
   value: number
   unrealized: number
@@ -70,7 +69,7 @@ export interface Summary {
   deposits: number
   withdrawals: number
   dividends: number
-  costs: number // courtage + TTF + frais de tenue payés
+  costs: number // courtage + commissions + frais de tenue payés
   realized: number
   positions: Position[]
   sales: Sale[]
@@ -175,9 +174,9 @@ export function cashEffect(o: PeaOp) {
 
 export interface Sim {
   gross: number
-  fees: number
-  tax: number
-  costPct: number // (frais + TTF) / brut
+  fees: number // courtage
+  tax: number // commission
+  costPct: number // (courtage + commission) / brut
   total: number // achat : somme débitée ; vente : somme nette créditée
   // achat
   cashAfter?: number
@@ -197,7 +196,7 @@ export interface Sim {
 
 export function simulate(p: {
   plan: PeaPlan
-  asset: Pick<PeaAsset, 'ttf'> | null
+  commission: number // centimes, saisie manuelle (appliquée à chaque ordre)
   side: 'achat' | 'vente'
   qty: number
   priceE4: number
@@ -206,28 +205,28 @@ export function simulate(p: {
   cash: number
   on: string
 }): Sim {
-  const { plan, side, qty, priceE4, held } = p
+  const { plan, side, qty, priceE4, held, commission } = p
   const g = gross(qty, priceE4)
   const fees = feeFor(plan.fees, g)
-  const tax = ttfFor(plan, p.asset, side, g)
   const rate = taxRateBp(plan, p.on)
-  const base = { gross: g, fees, tax, costPct: g > 0 ? (fees + tax) / g : 0 }
+  const base = { gross: g, fees, tax: commission, costPct: g > 0 ? (fees + commission) / g : 0 }
   const hq = held?.qty ?? 0
   const hc = held?.cost ?? 0
 
   if (side === 'achat') {
-    const total = g + fees + tax
+    const total = g + fees + commission
     const newQty = hq + qty
     const newCost = hc + total
+    // seuil d'équilibre : mêmes courtage + commission supposés à la revente
     let be = newQty > 0 ? newCost / newQty : 0
-    for (let i = 0; i < 8 && newQty > 0; i++) be = (newCost + feeFor(plan.fees, Math.round(newQty * be))) / newQty
+    for (let i = 0; i < 8 && newQty > 0; i++) be = (newCost + feeFor(plan.fees, Math.round(newQty * be)) + commission) / newQty
     const out: Sim = {
       ...base, total, cashAfter: p.cash - total, enough: p.cash - total >= 0,
       newQty, newPru: newQty > 0 ? newCost / newQty : 0, breakEvenE4: Math.round(be * 100),
     }
     if (p.targetE4 && p.targetE4 > 0 && newQty > 0) {
       const gT = gross(newQty, p.targetE4)
-      const net = gT - feeFor(plan.fees, gT)
+      const net = gT - feeFor(plan.fees, gT) - commission
       const gain = net - newCost
       const taxEst = gain > 0 ? Math.round((gain * rate) / 10000) : 0
       out.target = { net, gain, pct: newCost > 0 ? gain / newCost : 0, taxEst, gainAfterTax: gain - taxEst }
@@ -235,7 +234,7 @@ export function simulate(p: {
     return out
   }
 
-  const total = g - fees
+  const total = g - fees - commission
   const costBasis = hq <= EPS ? 0 : qty >= hq - EPS ? hc : Math.round((hc * qty) / hq)
   const gain = total - costBasis
   return {
@@ -245,13 +244,13 @@ export function simulate(p: {
   }
 }
 
-/** Plus grand nombre entier de titres achetables avec un budget, frais et TTF inclus. */
-export function maxQty(plan: PeaPlan, asset: Pick<PeaAsset, 'ttf'> | null, priceE4: number, budget: number) {
+/** Plus grand nombre entier de titres achetables avec un budget, courtage et commission inclus. */
+export function maxQty(plan: PeaPlan, priceE4: number, budget: number, commission = 0) {
   if (priceE4 <= 0 || budget <= 0) return 0
   let q = Math.floor(budget / (priceE4 / 100))
   for (let i = 0; i < 200 && q > 0; i++, q--) {
     const g = gross(q, priceE4)
-    if (g + feeFor(plan.fees, g) + ttfFor(plan, asset, 'achat', g) <= budget) return q
+    if (g + feeFor(plan.fees, g) + commission <= budget) return q
   }
   return 0
 }
