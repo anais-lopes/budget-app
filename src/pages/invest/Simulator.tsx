@@ -12,21 +12,21 @@ export default function Simulator({ p, plan, s }: { p: PeaData; plan: PeaPlan; s
   const [mode, setMode] = useState<'qty' | 'budget'>('qty')
   const [qty, setQty] = useState('')
   const [budget, setBudget] = useState('')
-  const [commission, setCommission] = useState('')
+  const [fees, setFees] = useState('') // vide = estimation avec la grille du courtier
   const [price, setPrice] = useState(p.assets[0]?.price_e4 ? fromE4(p.assets[0].price_e4) : '')
   const [target, setTarget] = useState('')
 
   const held = s.positions.find((x) => x.asset.id === assetId) ?? null
   const priceE4 = toE4(price)
-  const commC = Math.max(0, toCents(commission || '0') || 0)
+  const feesC = fees.trim() === '' ? undefined : Math.max(0, toCents(fees) || 0)
 
-  const q = mode === 'budget' && side === 'achat' ? maxQty(plan, priceE4, toCents(budget || '0') || 0, commC) : num(qty)
+  const q = mode === 'budget' && side === 'achat' ? maxQty(plan, priceE4, toCents(budget || '0') || 0, feesC) : num(qty)
 
   const sim = useMemo(
     () => (q > 0 && priceE4 > 0
-      ? simulate({ plan, commission: commC, side, qty: q, priceE4, targetE4: toE4(target) || undefined, held, cash: s.cash, on: today() })
+      ? simulate({ plan, feesOverride: feesC, side, qty: q, priceE4, targetE4: toE4(target) || undefined, held, cash: s.cash, on: today() })
       : null),
-    [plan, side, q, priceE4, target, held, s.cash, commC],
+    [plan, side, q, priceE4, target, held, s.cash, feesC],
   )
 
   const pickAsset = (id: string) => {
@@ -62,8 +62,8 @@ export default function Simulator({ p, plan, s }: { p: PeaData; plan: PeaPlan; s
           )}
         </div>
 
-        <label className="block"><span className={cls.label}>Commission (€, optionnel)</span>
-          <input className={cls.input} inputMode="decimal" value={commission} onChange={(e) => setCommission(e.target.value)} /></label>
+        <label className="block"><span className={cls.label}>Frais tout compris (€, vide = estimés avec ta grille)</span>
+          <input className={cls.input} inputMode="decimal" value={fees} onChange={(e) => setFees(e.target.value)} /></label>
 
         {side === 'achat' && (
           <div className="flex gap-2">
@@ -86,12 +86,11 @@ export default function Simulator({ p, plan, s }: { p: PeaData; plan: PeaPlan; s
             {side === 'achat' ? 'Achat' : 'Vente'} de {fmtQty(q)} titre{q > 1 ? 's' : ''} à <Price e4={priceE4} />
           </p>
           <Row label="Montant brut"><Money cents={sim.gross} /></Row>
-          <Row label="Frais de courtage"><Money cents={sim.fees} tone="expense" /></Row>
-          {sim.tax > 0 && <Row label="Commission"><Money cents={sim.tax} tone="expense" /></Row>}
+          <Row label={feesC === undefined ? 'Frais (estimés)' : 'Frais'}><Money cents={sim.fees} tone="expense" /></Row>
           <Row label={side === 'achat' ? 'Total débité' : 'Net crédité'} className="border-t border-white/5">
             <Money cents={sim.total} className="font-semibold" />
           </Row>
-          <Row label="Courtage + commission / montant"><span className="text-sm">{fmtPct(sim.costPct).replace('+', '')}</span></Row>
+          <Row label="Frais / montant"><span className="text-sm">{fmtPct(sim.costPct).replace('+', '')}</span></Row>
 
           {side === 'achat' && (
             <>
@@ -139,7 +138,7 @@ export default function Simulator({ p, plan, s }: { p: PeaData; plan: PeaPlan; s
           )}
         </Card>
       )}
-      <p className="px-1 text-xs text-muted">Courtage calculé avec la grille de « {plan.name} » (réglages ⚙). Les résultats sont des estimations.</p>
+      <p className="px-1 text-xs text-muted">Frais estimés avec la grille de « {plan.name} » (bouton crayon) si tu ne les saisis pas. Les résultats sont des estimations.</p>
     </div>
   )
 }
