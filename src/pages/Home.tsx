@@ -11,28 +11,13 @@ import { Card, Money, STATUS, BADGE, type Tab } from '../ui'
 import { TripBudgetBar, tripDayNumber, tripTotals } from './Trips'
 
 type ByCur = Map<string, Totals>
-interface BankGroup { key: string; label: string; color?: string; byCur: ByCur; hasAccounts: boolean }
+interface Line { id: string; name: string; cur: string; cents: number }
+interface BankGroup { key: string; label: string; color?: string; byCur: ByCur; hasAccounts: boolean; lines: Line[] }
 
 function add(m: ByCur, cur: string, bucket: keyof Totals, cents: number) {
   const t = m.get(cur) ?? ZERO_TOTALS()
   t[bucket] += cents
   m.set(cur, t)
-}
-
-/** Petite ligne « Disponible · Épargné · Investi » : seules les familles non nulles sont affichées. */
-function Breakdown({ t, cur, className = '' }: { t: Totals; cur: string; className?: string }) {
-  const parts = BUCKETS.filter(([b]) => t[b] !== 0)
-  if (parts.length <= 1) return null
-  return (
-    <div className={`space-y-0.5 text-xs ${className}`}>
-      {parts.map(([b, label]) => (
-        <div key={b} className="flex justify-between gap-2">
-          <span>{label}</span>
-          <Money cents={t[b]} currency={cur} />
-        </div>
-      ))}
-    </div>
-  )
 }
 
 export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t: Transaction) => void; goTo: (t: Tab) => void }) {
@@ -50,19 +35,24 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
     const m = new Map<string, BankGroup>()
     const group = (label: string) => {
       const key = label.toLowerCase()
-      const g: BankGroup = m.get(key) ?? { key, label, byCur: new Map(), hasAccounts: false }
+      const g: BankGroup = m.get(key) ?? { key, label, byCur: new Map(), hasAccounts: false, lines: [] }
       m.set(key, g)
       return g
     }
     for (const a of accounts) {
       const g = group(bankOf(a))
+      const bal = balanceOf(a, txs, d.transfers)
       g.hasAccounts = true
       g.color ??= a.color
-      add(g.byCur, a.currency, bucketOf(a.type), balanceOf(a, txs, d.transfers))
+      g.lines.push({ id: a.id, name: a.name, cur: a.currency, cents: bal })
+      add(g.byCur, a.currency, bucketOf(a.type), bal)
     }
     for (const plan of p.plans) {
       const label = getBroker(plan.broker)?.short || guessBroker(plan.name)?.short || ''
-      add(group(label).byCur, 'EUR', 'investi', summarize(plan, p.ops, p.assets).totalValue)
+      const value = summarize(plan, p.ops, p.assets).totalValue
+      const g = group(label)
+      g.lines.push({ id: plan.id, name: plan.name, cur: 'EUR', cents: value })
+      add(g.byCur, 'EUR', 'investi', value)
     }
     // banques par ordre alphabétique, comptes sans banque à la fin
     return [...m.values()].sort((x, y) => (x.label === '' ? 1 : y.label === '' ? -1 : x.label.localeCompare(y.label, 'fr')))
@@ -134,7 +124,7 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
         ))}
       </Card>
 
-      {/* Une bulle par banque */}
+      {/* Une bulle par banque : total en gros, détail des comptes en petit */}
       <div className="grid grid-cols-2 gap-3">
         {banks.map((g, i) => {
           const colored = !!g.color
@@ -144,12 +134,24 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
               className={`flex flex-col justify-start rounded-3xl p-4 text-left active:opacity-80 ${wide ? 'col-span-2' : ''} ${colored ? 'text-white' : 'bg-card'}`}
               style={colored ? { background: g.color } : undefined}>
               <p className={`truncate text-sm font-semibold ${colored ? 'text-white/90' : 'text-muted'}`}>{g.label || 'Autres comptes'}</p>
-              {[...g.byCur.entries()].map(([cur, t]) => (
-                <div key={cur} className="mt-1">
-                  <Money cents={sumTotals(t)} currency={cur} className="block text-xl font-semibold" />
-                  <Breakdown t={t} cur={cur} className={`mt-1.5 ${colored ? 'text-white/75' : 'text-muted'}`} />
-                </div>
-              ))}
+              {[...g.byCur.entries()].map(([cur, t]) => {
+                const lines = g.lines.filter((l) => l.cur === cur)
+                return (
+                  <div key={cur} className="mt-1">
+                    <Money cents={sumTotals(t)} currency={cur} className="block text-xl font-semibold" />
+                    {lines.length > 1 && (
+                      <div className={`mt-1.5 space-y-0.5 text-xs ${colored ? 'text-white/75' : 'text-muted'}`}>
+                        {lines.map((l) => (
+                          <div key={l.id} className="flex justify-between gap-2">
+                            <span className="truncate">{l.name}</span>
+                            <Money cents={l.cents} currency={cur} />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </button>
           )
         })}
