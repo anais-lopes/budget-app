@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { removePlan, type PeaAsset, type PeaOp, type PeaPlan } from '../db'
+import { removePlan, type PeaOp, type PeaPlan } from '../db'
 import type { PeaData } from '../peaData'
 import { summarize } from '../pea'
 import { Card, cls, Confirm, Icon, Sheet } from '../ui'
@@ -8,7 +8,6 @@ import PlanForm from './invest/PlanForm'
 import Portfolio from './invest/Portfolio'
 import Operations from './invest/Operations'
 import Simulator from './invest/Simulator'
-import AssetForm from './invest/AssetForm'
 import OpForm from './invest/OpForm'
 import PlanManage from './invest/PlanManage'
 
@@ -20,7 +19,6 @@ export default function Invest({ p }: { p: PeaData }) {
   const [sub, setSub] = useState<Sub>('portefeuille')
   const [planForm, setPlanForm] = useState<PeaPlan | 'new' | null>(null)
   const [opForm, setOpForm] = useState<PeaOp | 'new' | null>(null)
-  const [assetForm, setAssetForm] = useState<PeaAsset | null>(null)
   const [toDelete, setToDelete] = useState<PeaPlan | null>(null)
   const [manage, setManage] = useState<PeaPlan | null>(null)
 
@@ -35,7 +33,7 @@ export default function Invest({ p }: { p: PeaData }) {
         <Card className="py-10 text-center">
           <p className="mb-1 text-lg font-medium">Mon PEA</p>
           <p className="mb-4 text-muted">
-            Suis tes versements, tes achats et tes ventes, avec les frais de courtage et la TTF, et connais ta plus-value exacte.
+            Suis tes versements, tes achats et tes ventes, avec les frais de courtage et les commissions, et connais ta plus-value exacte.
           </p>
           <button className={cls.primary} onClick={() => setPlanForm('new')}>Créer mon PEA</button>
         </Card>
@@ -76,7 +74,7 @@ export default function Invest({ p }: { p: PeaData }) {
         ))}
       </div>
 
-      {sub === 'portefeuille' && <Portfolio plan={plan} s={s} onAsset={setAssetForm} onAddOp={() => setOpForm('new')} />}
+      {sub === 'portefeuille' && <Portfolio plan={plan} s={s} onAddOp={() => setOpForm('new')} />}
       {sub === 'operations' && <Operations p={p} plan={plan} onEdit={setOpForm} />}
       {sub === 'simulateur' && <Simulator p={p} plan={plan} s={s} />}
 
@@ -106,11 +104,6 @@ export default function Invest({ p }: { p: PeaData }) {
       {opForm && (
         <Sheet title={opForm === 'new' ? 'Nouvelle opération' : 'Modifier l’opération'} onClose={() => setOpForm(null)}>
           <OpForm plan={plan} p={p} initial={opForm === 'new' ? null : opForm} onClose={() => setOpForm(null)} />
-        </Sheet>
-      )}
-      {assetForm && (
-        <Sheet title={assetForm.name} onClose={() => setAssetForm(null)}>
-          <AssetForm asset={assetForm} onClose={() => setAssetForm(null)} />
         </Sheet>
       )}
     </div>
