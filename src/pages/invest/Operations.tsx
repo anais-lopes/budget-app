@@ -16,7 +16,7 @@ export const KIND_COLOR: Record<PeaOpKind, string> = {
 }
 const ORDER: PeaOpKind[] = ['versement', 'achat', 'vente', 'dividende', 'frais', 'retrait']
 
-export default function Operations({ p, plan, onEdit }: { p: PeaData; plan: PeaPlan; onEdit: (o: PeaOp | 'new') => void }) {
+export default function Operations({ p, plan, onEdit }: { p: PeaData; plan: PeaPlan; onEdit: (o: PeaOp) => void }) {
   const list = useMemo(
     () => p.ops.filter((o) => o.plan_id === plan.id).sort((a, b) => b.date.localeCompare(a.date) || b.updated_at - a.updated_at),
     [p.ops, plan.id],
@@ -30,11 +30,7 @@ export default function Operations({ p, plan, onEdit }: { p: PeaData; plan: PeaP
 
   return (
     <div className="space-y-3">
-      <button className="w-full rounded-xl bg-accent px-4 py-3 font-medium text-bg active:opacity-80" onClick={() => onEdit('new')}>
-        Nouvelle opération
-      </button>
-
-      {list.length === 0 && <Card className="text-center text-muted">Aucune opération.</Card>}
+      {list.length === 0 && <Card className="text-center text-muted">Aucune opération. Appuie sur + pour en ajouter une.</Card>}
       {list.length > 0 && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-muted">
           {ORDER.filter((k) => list.some((o) => o.kind === k)).map((k) => (
