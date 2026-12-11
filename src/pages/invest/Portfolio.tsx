@@ -1,12 +1,11 @@
-import type { PeaAsset, PeaPlan } from '../../db'
+import type { PeaPlan } from '../../db'
 import { today } from '../../data'
 import { exitEstimate, fmtDate, fmtPct, fmtQty, fmtRate, PEA_CAP, TAX_IR_BP, TAX_PS_BP, type Summary } from '../../pea'
-import { Card, cls, Money, Price, Row } from '../../ui'
+import { Card, cls, Money, Row } from '../../ui'
 
-export default function Portfolio({ plan, s, onAsset, onAddOp }: {
+export default function Portfolio({ plan, s, onAddOp }: {
   plan: PeaPlan
   s: Summary
-  onAsset: (a: PeaAsset) => void
   onAddOp: () => void
 }) {
   const exit = exitEstimate(plan, s, today())
@@ -51,7 +50,7 @@ export default function Portfolio({ plan, s, onAsset, onAddOp }: {
         <Row label="Plus-value latente"><Money cents={s.unrealized} tone="gain" /></Row>
         <Row label="Plus-value réalisée (ventes)"><Money cents={s.realized} tone="gain" /></Row>
         <Row label="Dividendes reçus"><Money cents={s.dividends} tone="gain" /></Row>
-        <Row label="Frais et taxes payés"><Money cents={s.costs} tone="expense" /></Row>
+        <Row label="Frais payés (courtage + commissions)"><Money cents={s.costs} tone="expense" /></Row>
       </Card>
 
       {/* Plafond */}
@@ -61,33 +60,6 @@ export default function Portfolio({ plan, s, onAsset, onAddOp }: {
           <span><Money cents={s.deposits} /> / <Money cents={PEA_CAP} /></span>
         </div>
         <div className="h-1.5 rounded-full bg-card2"><div className="h-1.5 rounded-full bg-accent" style={{ width: `${capPct}%` }} /></div>
-      </Card>
-
-      {/* Positions */}
-      <Card>
-        <p className="mb-1 text-sm text-muted">Positions</p>
-        {s.positions.length === 0 && <p className="py-2 text-muted">Aucun titre en portefeuille.</p>}
-        <div className="divide-y divide-white/5">
-          {s.positions.map((x) => (
-            <button key={x.asset.id} onClick={() => onAsset(x.asset)} className="flex w-full items-center justify-between gap-3 py-3 text-left">
-              <div className="min-w-0">
-                <div className="truncate font-medium">{x.asset.name}</div>
-                <div className="text-xs text-muted">
-                  {fmtQty(x.qty)} × {x.priced ? <Price e4={x.asset.price_e4} /> : '—'} · PRU <Price e4={x.pru * 100} />
-                </div>
-                {!x.priced && <div className="text-xs text-amber-300">Cours à renseigner (touche pour le saisir)</div>}
-              </div>
-              <div className="shrink-0 text-right">
-                <Money cents={x.value} className="font-medium" />
-                <div className="text-xs">
-                  <Money cents={x.unrealized} tone="gain" />
-                  {x.cost > 0 && <span className="text-muted"> ({fmtPct(x.unrealized / x.cost)})</span>}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-        {s.positions.length > 0 && <p className="mt-2 text-xs text-muted">Le PRU inclut les frais de courtage et la TTF. Touche une ligne pour mettre à jour le cours.</p>}
       </Card>
 
       {/* Sortie */}
