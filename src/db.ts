@@ -23,7 +23,12 @@ export type TxKind = 'depense' | 'revenu'
 export type Frequency = 'hebdo' | 'mensuel' | 'trimestriel' | 'annuel'
 
 // kind : une catégorie sert soit aux dépenses, soit aux revenus
-export interface Category extends Base { name: string; color: string; kind: TxKind }
+export interface Category extends Base {
+  name: string
+  color: string
+  kind: TxKind
+  trip?: boolean // catégorie de voyage (Transport, Hébergement…) : proposée seulement pour une dépense de voyage
+}
 export interface Transaction extends Base {
   kind: TxKind // 'depense' ou 'revenu'
   amount: number // en CENTIMES, toujours positif ; le sens est donné par `kind`
@@ -35,6 +40,9 @@ export interface Transaction extends Base {
   cash_account_id?: string // si renseigné : retrait d'espèces vers ce compte
   recurring_id?: string | null // renseigné si l'opération vient d'une récurrence
   pointed?: boolean // pointée (vérifiée sur le relevé bancaire) : appui long sur la ligne
+  trip_id?: string | null // dépense rattachée à un voyage
+  fx_amount?: number | null // montant payé en devise étrangère, en CENTIMES de cette devise (informatif)
+  fx_currency?: string | null // devise de fx_amount, ex : 'JPY'
 }
 
 /** Modèle d'opération récurrente : génère de vraies transactions à chaque échéance. */
@@ -137,11 +145,24 @@ export interface Goal extends Base {
   saved: number // CENTIMES déjà épargnés (suivi manuel)
 }
 
+/**
+ * Voyage : regroupe des dépenses (Transaction.trip_id) pour en suivre le total et la répartition par catégorie.
+ * Ces dépenses restent de vraies dépenses de leur compte, mais ne comptent pas dans les budgets mensuels.
+ */
+export interface Trip extends Base {
+  name: string
+  start: string // 'YYYY-MM-DD'
+  end: string // 'YYYY-MM-DD' (inclus)
+  budget: number | null // CENTIMES (optionnel), dans la devise `currency`
+  currency: string // devise du budget (en pratique celle de ta carte : EUR)
+  local_currency: string | null // devise du pays, proposée pour « montant en devise » (ex : 'JPY')
+}
+
 /** Catégorie de revenu des intérêts (identifiant fixe : fusionne entre appareils). */
 export const INTEREST_CAT = 'cat-revenu-interets'
 
-export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp | Goal
-export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'goals' | 'pea_plans' | 'pea_assets' | 'pea_ops'
+export type Row = Account | Category | Transaction | Recurring | Budget | Transfer | PeaPlan | PeaAsset | PeaOp | Goal | Trip
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'recurrings' | 'budgets' | 'transfers' | 'goals' | 'trips' | 'pea_plans' | 'pea_assets' | 'pea_ops'
 
 // File d'attente des modifications à envoyer lors de la prochaine synchro
 export interface OutboxOp {
@@ -162,6 +183,7 @@ class AppDB extends Dexie {
   budgets!: Table<Budget, string>
   transfers!: Table<Transfer, string>
   goals!: Table<Goal, string>
+  trips!: Table<Trip, string>
   outbox!: Table<OutboxOp, string>
   constructor() {
     super('budget-app')
@@ -190,6 +212,8 @@ class AppDB extends Dexie {
     this.version(5).stores({ transfers: 'id, date, from_id, to_id, updated_at' })
     // Version 6 : objectifs d'épargne
     this.version(6).stores({ goals: 'id, updated_at' })
+    // Version 7 : voyages (les opérations existantes ne changent pas : trip_id est simplement absent)
+    this.version(7).stores({ trips: 'id, start, updated_at' })
   }
 }
 export const db = new AppDB()
@@ -225,12 +249,32 @@ export async function removeAccount(acc: Account) {
   await remove('accounts', acc)
 }
 
+/**
+ * Supprime un voyage. Ses dépenses sont CONSERVÉES (l'argent a bien été dépensé) :
+ * elles restent dans leurs comptes, simplement détachées du voyage.
+ */
+export async function removeTrip(trip: Trip) {
+  const txs = await db.transactions.filter((t) => !t.deleted_at && t.trip_id === trip.id).toArray()
+  for (const t of txs) await save('transactions', { ...t, trip_id: null })
+  await remove('trips', trip)
+}
+
 /** Supprime un PEA et ses opérations. */
 export async function removePlan(plan: PeaPlan) {
   const ops = await db.pea_ops.where('plan_id').equals(plan.id).filter((o) => !o.deleted_at).toArray()
   for (const o of ops) await remove('pea_ops', o)
   await remove('pea_plans', plan)
 }
+
+// Catégories de voyage, identifiants FIXES (fusion entre appareils). Couleurs vives pour bien les distinguer.
+const TRIP_SEED: [string, string, string][] = [
+  ['cat-voyage-transport', 'Transport', '#3985D6'],
+  ['cat-voyage-hebergement', 'Hébergement', '#9F7AEA'],
+  ['cat-voyage-nourriture', 'Nourriture', '#F59E0B'],
+  ['cat-voyage-activites', 'Activités', '#35B58A'],
+  ['cat-voyage-shopping', 'Shopping', '#F472B6'],
+  ['cat-voyage-divers', 'Divers', '#94A3B8'],
+]
 
 const SEED: [string, string][] = [
   ['Courses', '#3985D6'], ['Logement', '#6FB1F0'], ['Transport', '#2A6CB8'],
@@ -267,5 +311,9 @@ export async function seedIfEmpty() {
   }
   for (const [id, name, color] of INCOME_SEED) {
     if (!(await db.categories.get(id))) await save('categories', { id, name, color, kind: 'revenu', updated_at: 0, deleted_at: null })
+  }
+  // Une catégorie de voyage supprimée n'est pas recréée (get() voit aussi les lignes supprimées)
+  for (const [id, name, color] of TRIP_SEED) {
+    if (!(await db.categories.get(id))) await save('categories', { id, name, color, kind: 'depense', trip: true, updated_at: 0, deleted_at: null })
   }
 }
