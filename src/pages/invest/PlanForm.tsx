@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { removePlan, save, uid, type FeeGrid, type PeaPlan } from '../../db'
-import { today } from '../../data'
-import { num } from '../../pea'
-import { BROKERS, getBroker, guessBroker } from '../../brokers'
-import { cls } from '../../ui'
+import { removePlan, save, uid, type FeeGrid, type PeaPlan } from '../../data/db'
+import { today } from '../../data/data'
+import { num } from '../../core/pea'
+import { BROKERS, getBroker, guessBroker } from '../../core/brokers'
+import { cls } from '../../components/ui'
 
 const r = (n: number, d = 4) => Math.round(n * 10 ** d) / 10 ** d
 const eur = (cents: number) => String(cents / 100)

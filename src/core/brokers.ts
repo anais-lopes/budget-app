@@ -1,4 +1,4 @@
-import type { FeeGrid } from './db'
+import type { FeeGrid } from '../data/db'
 
 /**
  * Grilles de courtage PEA préconfigurées (offres standard, Euronext).

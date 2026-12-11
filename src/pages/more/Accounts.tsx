@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { removeAccount, save, uid, type Account, type AccountType } from '../db'
-import { fromCents, toCents, type Data } from '../data'
-import { AmountInput, Card, cls, Sheet } from '../ui'
-import { guessBroker } from '../brokers'
+import { removeAccount, save, uid, type Account, type AccountType } from '../../data/db'
+import { fromCents, toCents, type Data } from '../../data/data'
+import { AmountInput, Card, cls, Sheet } from '../../components/ui'
+import { guessBroker } from '../../core/brokers'
 
 const LABELS: Record<AccountType, string> = {
   courant: 'Compte courant', epargne: 'Épargne', pea: 'PEA (ancien)', especes: 'Espèces',

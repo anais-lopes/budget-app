@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { monthLabel, shiftMonth, today, type Data } from '../data'
-import { avgSpent, history, monthBudget, type Ctx } from '../budget'
-import { Card, cls, Icon, LEVEL, Money, Row, Sheet } from '../ui'
-import BudgetForm from './budgets/BudgetForm'
-import HistoryChart from './budgets/HistoryChart'
-import Goals from './budgets/Goals'
+import { monthLabel, shiftMonth, today, type Data } from '../../data/data'
+import { avgSpent, history, monthBudget, type Ctx } from '../../core/budget'
+import { Card, cls, Icon, LEVEL, Money, Row, Sheet } from '../../components/ui'
+import BudgetForm from './BudgetForm'
+import HistoryChart from './HistoryChart'
+import Goals from './Goals'
 
 const LABEL = { ok: '', warn: 'Limite proche', over: 'Dépassé' }
 

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { Card, cls } from '../ui'
-import { downloadBackup, importBackup } from '../sync/snapshot'
-import { syncWith } from '../sync/SyncProvider'
-import { connectDrive } from '../sync/drive'
+import { Card, cls } from '../../components/ui'
+import { downloadBackup, importBackup } from '../../sync/snapshot'
+import { syncWith } from '../../sync/SyncProvider'
+import { connectDrive } from '../../sync/drive'
 
 const LS_CLIENT = 'gdrive_client_id'
 const LS_LAST = 'gdrive_last_sync'

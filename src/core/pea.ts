@@ -5,7 +5,7 @@
  * Frais d'un ordre = un seul montant « tout compris » (courtage + TTF…), stocké dans `fees`.
  * Le champ `tax` n'est plus rempli ; il est encore additionné pour les anciennes opérations.
  */
-import type { FeeGrid, PeaAsset, PeaOp, PeaOpKind, PeaPlan } from './db'
+import type { FeeGrid, PeaAsset, PeaOp, PeaOpKind, PeaPlan } from '../data/db'
 import { evalAmount } from './calc'
 
 /* ---------- paramètres légaux (à revérifier si la loi change) ---------- */

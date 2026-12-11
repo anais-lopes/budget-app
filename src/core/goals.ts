@@ -1,4 +1,4 @@
-import type { Goal } from './db'
+import type { Goal } from '../data/db'
 
 /** Nombre de mois entiers entre deux dates 'YYYY-MM-DD' (peut être négatif). */
 export function monthsUntil(deadline: string, on: string): number {

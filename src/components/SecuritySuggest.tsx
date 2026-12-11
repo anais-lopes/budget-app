@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { searchSecurities, type Security } from './securities'
+import { searchSecurities, type Security } from '../core/securities'
 
 /** Suggestions affichées sous un champ « Nom » pendant la saisie. */
 export default function SecuritySuggest({ query, onPick }: { query: string; onPick: (s: Security) => void }) {

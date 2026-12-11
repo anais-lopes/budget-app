@@ -1,4 +1,4 @@
-import { db, type Row, type TableName } from '../db'
+import { db, type Row, type TableName } from '../data/db'
 
 /** Toutes les tables synchronisées/sauvegardées (chaque ligne a id, updated_at et deleted_at).
  *  Les photos des garanties (warranty_photos) n'y sont volontairement PAS : elles vivent sur Drive. */

@@ -3,8 +3,8 @@
  * Seules les DÉPENSES comptent (les revenus ne consomment pas de budget), par devise de compte.
  * Les dépenses de VOYAGE sont exclues : elles sont suivies dans leur voyage.
  */
-import { save, uid, type Account, type Budget, type Category, type Recurring, type Transaction } from './db'
-import { shiftMonth } from './data'
+import { save, uid, type Account, type Budget, type Category, type Recurring, type Transaction } from '../data/db'
+import { shiftMonth } from '../data/data'
 import { nextAfter } from './recurring'
 
 export const WARN = 0.8 // « limite proche » à partir de 80 % du budget

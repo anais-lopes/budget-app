@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { INTEREST_CAT, remove, save, uid, type Frequency, type Recurring, type Status, type Transaction, type TxKind } from './db'
-import { activeTrip, fromCents, toCents, today, type Data } from './data'
-import { generateDue, lastOnOrBefore } from './recurring'
+import { INTEREST_CAT, remove, save, uid, type Frequency, type Recurring, type Status, type Transaction, type TxKind } from '../data/db'
+import { activeTrip, fromCents, toCents, today, type Data } from '../data/data'
+import { generateDue, lastOnOrBefore } from '../core/recurring'
 import RecurrenceFields, { RepeatSwitch } from './RecurrenceFields'
 import TransferForm from './TransferForm'
-import { AmountInput, cls, KindToggle, STATUS } from './ui'
+import { AmountInput, cls, KindToggle, STATUS } from '../components/ui'
 
 /**
  * Formulaire de dépense / revenu : ponctuel ou récurrent.

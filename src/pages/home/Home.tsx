@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
-import type { Transaction } from '../db'
+import type { Transaction } from '../../data/db'
 import {
   activeTrip, balanceOf, daysUntil, bankOf, bucketOf, BUCKETS, isIncome, monthLabel, shiftMonth, sumByCurrency, sumTotals, today, tripDays, warrantiesEndingSoon, ZERO_TOTALS,
   type Data, type Totals,
-} from '../data'
-import type { PeaData } from '../peaData'
-import { summarize } from '../pea'
-import { getBroker, guessBroker } from '../brokers'
-import { Card, Money, STATUS, BADGE, type Tab } from '../ui'
-import { TripBudgetBar, tripDayNumber, tripTotals } from './Trips'
+} from '../../data/data'
+import type { PeaData } from '../../data/peaData'
+import { summarize } from '../../core/pea'
+import { getBroker, guessBroker } from '../../core/brokers'
+import { Card, Money, STATUS, BADGE, type Tab } from '../../components/ui'
+import { TripBudgetBar, tripDayNumber, tripTotals } from '../more/Trips'
 
 type ByCur = Map<string, Totals>
 interface Line { id: string; name: string; cur: string; cents: number }

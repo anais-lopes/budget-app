@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { remove, save, uid, type Category, type TxKind } from '../db'
-import { PALETTE, type Data } from '../data'
-import { Card, cls, Sheet } from '../ui'
+import { remove, save, uid, type Category, type TxKind } from '../../data/db'
+import { PALETTE, type Data } from '../../data/data'
+import { Card, cls, Sheet } from '../../components/ui'
 
 type Section = TxKind | 'voyage'
 type Editing = { cat: Category | null; kind: Section }

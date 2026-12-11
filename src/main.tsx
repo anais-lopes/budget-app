@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
-import { seedIfEmpty } from './db'
+import { seedIfEmpty } from './data/db'
 
 // Demande au navigateur de ne jamais effacer IndexedDB automatiquement
 // (sinon iOS peut vider le stockage d'une PWA peu utilisée).

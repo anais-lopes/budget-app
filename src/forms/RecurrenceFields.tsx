@@ -1,6 +1,6 @@
-import type { Frequency } from './db'
-import { FREQ } from './recurring'
-import { cls } from './ui'
+import type { Frequency } from '../data/db'
+import { FREQ } from '../core/recurring'
+import { cls } from '../components/ui'
 
 /** Interrupteur « Répéter » (uniquement à la création). */
 export function RepeatSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {

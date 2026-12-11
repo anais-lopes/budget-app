@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { monthLabel, today, type Data } from '../data'
-import type { PeaData } from '../peaData'
-import { accountsTable, download, peaTable, toCsv, toXlsx, transferTable, txTable, XLSX_TYPE, type Table } from '../export'
-import { Card, cls } from '../ui'
+import { monthLabel, today, type Data } from '../../data/data'
+import type { PeaData } from '../../data/peaData'
+import { accountsTable, download, peaTable, toCsv, toXlsx, transferTable, txTable, XLSX_TYPE, type Table } from '../../core/export'
+import { Card, cls } from '../../components/ui'
 
 /** Export des données en tableur : Excel (tous les tableaux, un onglet chacun) ou CSV (un tableau). */
 export default function Export({ d, p }: { d: Data; p: PeaData }) {

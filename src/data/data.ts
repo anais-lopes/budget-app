@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { guessBroker } from './brokers'
+import { guessBroker } from '../core/brokers'
 import { db, type Account, type Budget, type Category, type Goal, type Recurring, type Transaction, type Transfer, type Trip, type Warranty } from './db'
 
 /* ---------- dates & montants ---------- */
@@ -12,7 +12,7 @@ export const today = () => {
   const d = new Date()
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
-export { toCents } from './calc' // accepte les calculs : "9+15", "12,5*2"…
+export { toCents } from '../core/calc' // accepte les calculs : "9+15", "12,5*2"…
 export const fromCents = (c: number) => (c / 100).toString()
 
 export function shiftMonth(m: string, delta: number) {

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, removeWarranty, save, uid, type Warranty } from '../db'
-import { daysUntil, fromCents, toCents, today, type Data } from '../data'
-import { Card, cls, Money, Sheet } from '../ui'
-import { driveToken, preloadGoogle } from '../sync/drive'
-import { compressPhoto, driveLink, driveTodo, pullWarrantyPhoto, pushWarrantyPhotos } from '../sync/warrantyPhotos'
+import { db, removeWarranty, save, uid, type Warranty } from '../../data/db'
+import { daysUntil, fromCents, toCents, today, type Data } from '../../data/data'
+import { Card, cls, Money, Sheet } from '../../components/ui'
+import { driveToken, preloadGoogle } from '../../sync/drive'
+import { compressPhoto, driveLink, driveTodo, pullWarrantyPhoto, pushWarrantyPhotos } from '../../sync/warrantyPhotos'
 
 const LS_CLIENT = 'gdrive_client_id' // même identifiant que la synchro (onglet Sauvegarde)
 const clientId = () => { try { return localStorage.getItem(LS_CLIENT)?.trim() ?? '' } catch { return '' } }

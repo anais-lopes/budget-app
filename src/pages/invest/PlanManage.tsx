@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { removePlan, save, type PeaPlan } from '../../db'
-import { cls } from '../../ui'
+import { removePlan, save, type PeaPlan } from '../../data/db'
+import { cls } from '../../components/ui'
 
 /** Renommer ou supprimer un PEA (les frais et la date d'ouverture restent dans « Réglages »). */
 export default function PlanManage({ plan, opsCount, onSettings, onClose }: {

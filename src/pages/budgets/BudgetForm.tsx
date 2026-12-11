@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import type { Budget } from '../../db'
-import { fromCents, toCents } from '../../data'
-import { budgetFor, saveBudget } from '../../budget'
-import { cls, Money } from '../../ui'
+import type { Budget } from '../../data/db'
+import { fromCents, toCents } from '../../data/data'
+import { budgetFor, saveBudget } from '../../core/budget'
+import { cls, Money } from '../../components/ui'
 
 export default function BudgetForm({ rows, catId, cur, month, monthName, avg, onClose }: {
   rows: Budget[]

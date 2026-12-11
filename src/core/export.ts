@@ -3,11 +3,11 @@
  * Les tableaux sont construits ici, sans React ; le fichier .xlsx est écrit à la main (format Office Open XML)
  * et compressé avec fflate, chargé seulement au moment de l'export.
  */
-import type { Account, AccountType } from './db'
-import { balanceOf, signed, type Data } from './data'
-import type { PeaData } from './peaData'
+import type { Account, AccountType } from '../data/db'
+import { balanceOf, signed, type Data } from '../data/data'
+import type { PeaData } from '../data/peaData'
 import { cashEffect, KINDS } from './pea'
-import { STATUS } from './ui'
+import { STATUS } from '../components/ui'
 
 /* ---------- tableaux ---------- */
 

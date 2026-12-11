@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { remove, save, uid, type Goal } from '../../db'
-import { balanceOf, fromCents, toCents, today, type Data } from '../../data'
-import { goalStats } from '../../goals'
-import { AmountInput, Card, cls, Money, Sheet } from '../../ui'
+import { remove, save, uid, type Goal } from '../../data/db'
+import { balanceOf, fromCents, toCents, today, type Data } from '../../data/data'
+import { goalStats } from '../../core/goals'
+import { AmountInput, Card, cls, Money, Sheet } from '../../components/ui'
 
 const CURRENCIES = ['EUR', 'AED', 'USD', 'GBP', 'CHF', 'CAD']
 const fmtDate = (d: string) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).toLocaleDateString('fr-FR')

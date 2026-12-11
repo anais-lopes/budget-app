@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { INTEREST_CAT, save, type Status, type Transaction, type Transfer } from './db'
-import { fmtDay, fmtFx, type Data } from './data'
-import { fmtPrice } from './pea'
-import { evalAmount } from './calc'
-import SwipeRow from './components/SwipeRow'
+import { INTEREST_CAT, save, type Status, type Transaction, type Transfer } from '../data/db'
+import { fmtDay, fmtFx, type Data } from '../data/data'
+import { fmtPrice } from '../core/pea'
+import { evalAmount } from '../core/calc'
+import SwipeRow from './SwipeRow'
 
 export type Tab = 'accueil' | 'transactions' | 'budgets' | 'investir' | 'plus'
 

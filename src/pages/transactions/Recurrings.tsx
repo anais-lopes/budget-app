@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import type { Recurring } from '../db'
-import { fmtDay, today, type Data } from '../data'
-import { FREQ, monthlyEquivalent, nextAfter } from '../recurring'
-import { Card, Money } from '../ui'
+import type { Recurring } from '../../data/db'
+import { fmtDay, today, type Data } from '../../data/data'
+import { FREQ, monthlyEquivalent, nextAfter } from '../../core/recurring'
+import { Card, Money } from '../../components/ui'
 
 export default function Recurrings({ d, onEdit, onNew }: { d: Data; onEdit: (r: Recurring) => void; onNew: () => void }) {
   const on = today()

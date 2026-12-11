@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { remove, save, type Recurring, type Status, type Transaction, type Transfer } from '../db'
-import { fmtDay, isIncome, monthLabel, shiftMonth, sumByCurrency, toCents, today, type Data } from '../data'
-import { Card, cls, Icon, Money, STATUS, TransferRow, TxRow, useUndo } from '../ui'
+import { remove, save, type Recurring, type Status, type Transaction, type Transfer } from '../../data/db'
+import { fmtDay, isIncome, monthLabel, shiftMonth, sumByCurrency, toCents, today, type Data } from '../../data/data'
+import { Card, cls, Icon, Money, STATUS, TransferRow, TxRow, useUndo } from '../../components/ui'
 import Recurrings from './Recurrings'
 
 type Item = { kind: 'tx'; t: Transaction } | { kind: 'tr'; t: Transfer }

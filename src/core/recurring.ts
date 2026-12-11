@@ -4,7 +4,7 @@
  * L'identifiant de la transaction est déterministe (`<id récurrence>_<date>`) : régénérer ne crée jamais de doublon,
  * et une échéance supprimée à la main ne revient pas.
  */
-import { db, save, type Frequency, type Recurring } from './db'
+import { db, save, type Frequency, type Recurring } from '../data/db'
 
 export const FREQ: Record<Frequency, string> = {
   hebdo: 'Chaque semaine', mensuel: 'Chaque mois', trimestriel: 'Chaque trimestre', annuel: 'Chaque année',

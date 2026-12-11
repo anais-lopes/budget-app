@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { removeTrip, save, uid, type Transaction, type Trip } from '../db'
-import { fmtFx, fromCents, toCents, today, tripDays, type Data } from '../data'
-import { levelOf } from '../budget'
-import { Card, cls, LEVEL, Money, Sheet, TxRow } from '../ui'
+import { removeTrip, save, uid, type Transaction, type Trip } from '../../data/db'
+import { fmtFx, fromCents, toCents, today, tripDays, type Data } from '../../data/data'
+import { levelOf } from '../../core/budget'
+import { Card, cls, LEVEL, Money, Sheet, TxRow } from '../../components/ui'
 
 /* ---------- calculs ---------- */
 

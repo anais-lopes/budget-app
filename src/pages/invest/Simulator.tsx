@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import type { PeaPlan } from '../../db'
-import type { PeaData } from '../../peaData'
-import { today, toCents } from '../../data'
-import { fmtPct, fmtQty, fromE4, maxQty, num, simulate, toE4, taxRateBp, fmtRate } from '../../pea'
-import type { Summary } from '../../pea'
-import { Card, cls, Money, Price, Row } from '../../ui'
+import type { PeaPlan } from '../../data/db'
+import type { PeaData } from '../../data/peaData'
+import { today, toCents } from '../../data/data'
+import { fmtPct, fmtQty, fromE4, maxQty, num, simulate, toE4, taxRateBp, fmtRate } from '../../core/pea'
+import type { Summary } from '../../core/pea'
+import { Card, cls, Money, Price, Row } from '../../components/ui'
 
 export default function Simulator({ p, plan, s }: { p: PeaData; plan: PeaPlan; s: Summary }) {
   const [side, setSide] = useState<'achat' | 'vente'>('achat')

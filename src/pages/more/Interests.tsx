@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { INTEREST_CAT, type Transaction } from '../db'
-import { sumByCurrency, today, type Data } from '../data'
-import { Card, Money, Sheet, TxRow } from '../ui'
-import ExpenseForm from '../ExpenseForm'
+import { INTEREST_CAT, type Transaction } from '../../data/db'
+import { sumByCurrency, today, type Data } from '../../data/data'
+import { Card, Money, Sheet, TxRow } from '../../components/ui'
+import ExpenseForm from '../../forms/ExpenseForm'
 
 /** Carte discrète : intérêts perçus (en général une fois par an sur un livret). Ils comptent comme un revenu. */
 export default function Interests({ d }: { d: Data }) {

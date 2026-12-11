@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { remove, save, uid, type Frequency, type Recurring, type Transfer } from './db'
-import { fromCents, toCents, today, type Data } from './data'
-import { generateDue, lastOnOrBefore } from './recurring'
+import { remove, save, uid, type Frequency, type Recurring, type Transfer } from '../data/db'
+import { fromCents, toCents, today, type Data } from '../data/data'
+import { generateDue, lastOnOrBefore } from '../core/recurring'
 import RecurrenceFields, { RepeatSwitch } from './RecurrenceFields'
-import { AmountInput, cls, KindToggle } from './ui'
+import { AmountInput, cls, KindToggle } from '../components/ui'
 
 /**
  * Virement entre deux de tes comptes (ponctuel ou récurrent).
