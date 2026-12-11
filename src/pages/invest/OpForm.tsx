@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { remove, save, uid, type PeaOp, type PeaOpKind, type PeaPlan } from '../../db'
 import { fromCents, toCents, today } from '../../data'
 import type { PeaData } from '../../peaData'
-import { feeFor, fromE4, gross, heldQty, KINDS, num, toE4, ttfFor } from '../../pea'
+import { feeFor, fromE4, gross, heldQty, KINDS, num, toE4 } from '../../pea'
 import { AmountInput, cls, Money } from '../../ui'
 import SecuritySuggest from '../../SecuritySuggest'
 
@@ -17,30 +17,24 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
   const [assetId, setAssetId] = useState(initial?.asset_id ?? p.assets[0]?.id ?? 'new')
   const [newName, setNewName] = useState('')
   const [newSymbol, setNewSymbol] = useState('')
-  const [newTtf, setNewTtf] = useState(false)
   const [qty, setQty] = useState(isTrade0 ? String(initial!.qty) : '')
   const [price, setPrice] = useState(isTrade0 ? fromE4(initial!.price_e4) : '')
   const [fees, setFees] = useState(isTrade0 ? fromCents(initial!.fees) : '')
   const [feesTouched, setFeesTouched] = useState(isTrade0)
-  const [tax, setTax] = useState(isTrade0 ? fromCents(initial!.tax) : '')
-  const [taxTouched, setTaxTouched] = useState(isTrade0)
+  const [commission, setCommission] = useState(isTrade0 && initial!.tax > 0 ? fromCents(initial!.tax) : '')
   const [error, setError] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
 
   const trade = kind === 'achat' || kind === 'vente'
   const asset = p.assets.find((a) => a.id === assetId) ?? null
   const isNew = assetId === 'new' && kind === 'achat'
-  const ttfOn = isNew ? newTtf : !!asset?.ttf
 
-  // Montants calculés
+  // Montants calculés : courtage (grille, modifiable) + commission (saisie)
   const g = gross(num(qty), toE4(price))
   const autoFees = feeFor(plan.fees, g)
-  const autoTax = ttfFor(plan, { ttf: ttfOn }, kind === 'vente' ? 'vente' : 'achat', g)
   const feesC = feesTouched ? Math.max(0, toCents(fees) || 0) : autoFees
-  const taxC = taxTouched ? Math.max(0, toCents(tax) || 0) : autoTax
-  const total = kind === 'achat' ? g + feesC + taxC : g - feesC - taxC
-
-  const err = (m: string) => { setError(m); return false }
+  const commC = Math.max(0, toCents(commission || '0') || 0)
+  const total = kind === 'achat' ? g + feesC + commC : g - feesC - commC
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -48,28 +42,29 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
 
     if (!trade) {
       const cents = toCents(amount)
-      if (!(cents > 0)) return void err('Saisis un montant valide.')
+      if (!(cents > 0)) return void setError('Saisis un montant valide.')
       await save('pea_ops', { ...base, asset_id: null, qty: 0, price_e4: 0, amount: cents, fees: 0, tax: 0 })
       return onClose()
     }
 
     const q = num(qty), pr = toE4(price)
-    if (!(q > 0)) return void err('Saisis une quantité valide.')
-    if (!(pr > 0)) return void err('Saisis un cours valide.')
+    if (!(q > 0)) return void setError('Saisis une quantité valide.')
+    if (!(pr > 0)) return void setError('Saisis un cours valide.')
     if (kind === 'vente') {
-      if (!asset) return void err('Choisis le titre vendu.')
-      if (q > heldQty(plan, p.ops, p.assets, asset.id, initial?.id) + 1e-9) return void err('Tu vends plus de titres que tu n’en détiens.')
+      if (!asset) return void setError('Choisis le titre vendu.')
+      if (q > heldQty(plan, p.ops, p.assets, asset.id, initial?.id) + 1e-9) return void setError('Tu vends plus de titres que tu n’en détiens.')
     }
-    if (isNew && !newName.trim()) return void err('Donne un nom au titre.')
+    if (isNew && !newName.trim()) return void setError('Donne un nom au titre.')
 
     let aid = assetId
     if (isNew) {
       aid = uid()
-      await save('pea_assets', { id: aid, updated_at: 0, deleted_at: null, name: newName.trim(), symbol: newSymbol.trim(), ttf: newTtf, price_e4: pr, price_date: date })
+      await save('pea_assets', { id: aid, updated_at: 0, deleted_at: null, name: newName.trim(), symbol: newSymbol.trim(), ttf: false, price_e4: pr, price_date: date })
     } else if (asset && date >= asset.price_date) {
       await save('pea_assets', { ...asset, price_e4: pr, price_date: date }) // dernier cours connu = cours de la dernière opération
     }
-    await save('pea_ops', { ...base, asset_id: aid, qty: q, price_e4: pr, amount: g, fees: feesC, tax: taxC })
+    // `tax` = commission (nom du champ conservé pour les données existantes)
+    await save('pea_ops', { ...base, asset_id: aid, qty: q, price_e4: pr, amount: g, fees: feesC, tax: commC })
     onClose()
   }
 
@@ -104,12 +99,8 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
           {isNew && (
             <div className="space-y-3 rounded-xl bg-card2 p-3">
               <input className={cls.input} placeholder="Nom (ex : Amundi MSCI World)" value={newName} onChange={(e) => setNewName(e.target.value)} />
-              <SecuritySuggest query={newName} onPick={(s) => { setNewName(s.name); setNewSymbol(s.ticker); setNewTtf(s.kind.startsWith('Action · France')) }} />
+              <SecuritySuggest query={newName} onPick={(s) => { setNewName(s.name); setNewSymbol(s.ticker) }} />
               <input className={cls.input} placeholder="Ticker ou ISIN (optionnel)" value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} />
-              <label className="flex items-center gap-3">
-                <input type="checkbox" className="h-5 w-5 accent-accent" checked={newTtf} onChange={(e) => setNewTtf(e.target.checked)} />
-                <span className="text-sm">Soumis à la TTF (action française &gt; 1 Md€)</span>
-              </label>
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -120,16 +111,16 @@ export default function OpForm({ plan, p, initial, onClose }: { plan: PeaPlan; p
             <label><span className={cls.label}>Frais de courtage (€)</span>
               <AmountInput value={feesTouched ? fees : fromCents(autoFees)} currency="EUR"
                 onChange={(v) => { setFees(v); setFeesTouched(true) }} /></label>
-            <label><span className={cls.label}>TTF (€)</span>
-              <AmountInput value={taxTouched ? tax : fromCents(autoTax)} currency="EUR"
-                onChange={(v) => { setTax(v); setTaxTouched(true) }} /></label>
+            <label><span className={cls.label}>Commission (€)</span>
+              <AmountInput value={commission} currency="EUR" onChange={setCommission} /></label>
           </div>
           <div className="rounded-xl bg-card2 p-3 text-sm">
             <div className="flex justify-between"><span className="text-muted">Montant brut</span><Money cents={g} /></div>
+            <div className="flex justify-between"><span className="text-muted">Courtage + commission</span><Money cents={feesC + commC} /></div>
             <div className="flex justify-between font-medium">
               <span>{kind === 'achat' ? 'Total débité' : 'Net crédité'}</span><Money cents={total} />
             </div>
-            <p className="mt-1 text-xs text-muted">Frais calculés d’après ta grille ; remplace-les par les montants réels de ton relevé si besoin.</p>
+            <p className="mt-1 text-xs text-muted">Le courtage est calculé d’après ta grille ; remplace-le, ainsi que la commission, par les montants réels de ton relevé si besoin.</p>
           </div>
         </>
       )}
