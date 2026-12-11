@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Transaction } from '../db'
 import {
-  activeTrip, balanceOf, bankOf, bucketOf, BUCKETS, isIncome, monthLabel, shiftMonth, sumByCurrency, sumTotals, today, tripDays, ZERO_TOTALS,
+  activeTrip, balanceOf, daysUntil, bankOf, bucketOf, BUCKETS, isIncome, monthLabel, shiftMonth, sumByCurrency, sumTotals, today, tripDays, warrantiesEndingSoon, ZERO_TOTALS,
   type Data, type Totals,
 } from '../data'
 import type { PeaData } from '../peaData'
@@ -39,6 +39,11 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
   const { accounts, txs, accById } = d
   const month = today().slice(0, 7)
   const prev = shiftMonth(month, -1)
+  const soon = warrantiesEndingSoon(d.warranties)
+  const openWarranties = () => {
+    goTo('plus')
+    window.setTimeout(() => document.getElementById('garanties')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
 
   /* ---------- avoirs : par banque, puis total ---------- */
   const banks = useMemo(() => {
@@ -175,6 +180,22 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
           )
         })}
       </Card>
+
+      {/* Rappel : garanties qui se terminent dans les 30 jours */}
+      {soon.length > 0 && (
+        <button className="flex w-full items-center gap-3 rounded-2xl bg-interest/15 p-4 text-left active:opacity-80" onClick={openWarranties}>
+          <span className="text-xl" aria-hidden="true">🧾</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-interest">
+              {soon.length > 1 ? `${soon.length} garanties se terminent bientôt` : 'Une garantie se termine bientôt'}
+            </span>
+            <span className="block truncate text-xs text-muted">
+              {soon.slice(0, 3).map((w) => { const n = daysUntil(w.end); return `${w.name} (${n === 0 ? 'aujourd’hui' : `${n} j`})` }).join(' · ')}
+            </span>
+          </span>
+          <span className="text-muted" aria-hidden="true">›</span>
+        </button>
+      )}
 
       {/* À traiter (seulement s'il y a quelque chose) */}
       {todo.length > 0 && (
