@@ -28,7 +28,7 @@ export default function BottomNav({ tab, onTab, onAdd, alertCount }: {
       <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center justify-items-center">
       {item(TABS[0])}
       {item(TABS[1])}
-      <button onClick={onAdd} aria-label="Ajouter une opération"
+      <button onClick={onAdd} aria-label={tab === 'investir' ? 'Ajouter une opération au PEA' : 'Ajouter une opération'}
         className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-bg active:opacity-80">
         <Icon name="plus" className="h-6 w-6" />
       </button>
