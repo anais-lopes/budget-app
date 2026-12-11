@@ -1,13 +1,20 @@
-import type { PeaPlan } from '../../db'
+import { useState } from 'react'
+import { save, type PeaAsset, type PeaPlan } from '../../db'
 import { today } from '../../data'
+import type { PeaData } from '../../peaData'
 import { exitEstimate, fmtDate, fmtPct, fmtQty, fmtRate, PEA_CAP, TAX_IR_BP, TAX_PS_BP, type Summary } from '../../pea'
-import { Card, cls, Money, Row } from '../../ui'
+import { fmtTime, quoteKey } from '../../quotes'
+import { Card, cls, Money, Price, Row, Sheet } from '../../ui'
 
-export default function Portfolio({ plan, s, onAddOp }: {
+export default function Portfolio({ plan, s, p }: {
   plan: PeaPlan
   s: Summary
-  onAddOp: () => void
+  p: PeaData
 }) {
+  const [editAsset, setEditAsset] = useState<PeaAsset | null>(null)
+  const q = p.quotes
+  const live = (a: PeaAsset) => (a.symbol ? q.quotes[quoteKey(a.symbol)] : undefined)
+  const noQuote = s.positions.filter((x) => !live(x.asset))
   const exit = exitEstimate(plan, s, today())
   const capPct = Math.min(100, (s.deposits / PEA_CAP) * 100)
   const empty = s.deposits === 0 && s.positions.length === 0 && s.sales.length === 0
@@ -16,8 +23,7 @@ export default function Portfolio({ plan, s, onAddOp }: {
     return (
       <Card className="py-8 text-center">
         <p className="mb-1 font-medium">Ton PEA est vide</p>
-        <p className="mb-4 text-sm text-muted">Commence par enregistrer un versement, puis tes achats.</p>
-        <button className={cls.primary} onClick={onAddOp}>Ajouter une opération</button>
+        <p className="text-sm text-muted">Appuie sur + pour enregistrer un versement, puis tes achats.</p>
       </Card>
     )
 
@@ -32,7 +38,6 @@ export default function Portfolio({ plan, s, onAddOp }: {
           <Money cents={s.globalGain} tone="gain" className="font-semibold" />
           {s.netContributed > 0 && <span className="ml-1 text-muted">({fmtPct(s.globalGain / s.netContributed)})</span>}
         </p>
-        <button className="mt-3 text-sm text-accent" onClick={onAddOp}>+ Ajouter une opération</button>
       </Card>
 
       {s.cash < 0 && (
@@ -50,8 +55,55 @@ export default function Portfolio({ plan, s, onAddOp }: {
         <Row label="Plus-value latente"><Money cents={s.unrealized} tone="gain" /></Row>
         <Row label="Plus-value réalisée (ventes)"><Money cents={s.realized} tone="gain" /></Row>
         <Row label="Dividendes reçus"><Money cents={s.dividends} tone="gain" /></Row>
-        <Row label="Frais payés (courtage + commissions)"><Money cents={s.costs} tone="expense" /></Row>
+        <Row label="Frais payés (tout compris)"><Money cents={s.costs} tone="expense" /></Row>
       </Card>
+
+      {/* Titres détenus, au cours en direct */}
+      {s.positions.length > 0 && (
+        <Card>
+          <div className="mb-1 flex items-center justify-between">
+            <p className="text-sm text-muted">Mes titres</p>
+            <button className="text-xs text-accent disabled:opacity-50" disabled={q.loading} onClick={q.refresh}>
+              {q.loading ? 'Actualisation…' : q.generatedAt ? `Cours de ${fmtTime(q.generatedAt)} ↻` : 'Actualiser ↻'}
+            </button>
+          </div>
+          <div className="divide-y divide-white/5">
+            {s.positions.map((x) => {
+              const lq = live(x.asset)
+              const day = lq?.prev ? lq.price / lq.prev - 1 : null
+              return (
+                <button key={x.asset.id} onClick={() => setEditAsset(p.assetsSaved.find((a) => a.id === x.asset.id) ?? x.asset)}
+                  className="flex w-full items-center justify-between gap-3 py-3 text-left">
+                  <div className="min-w-0">
+                    <div className="truncate">{x.asset.name}</div>
+                    <div className="text-xs text-muted">
+                      {fmtQty(x.qty)} × <Price e4={x.asset.price_e4} />
+                      {lq
+                        ? day !== null && <span className={day >= 0 ? 'text-pos' : 'text-neg'}> · {fmtPct(day)} auj.</span>
+                        : <span> · {x.priced ? `cours du ${fmtDate(x.asset.price_date)}` : 'pas de cours'}</span>}
+                    </div>
+                    <div className="text-xs text-muted">PRU <Price e4={Math.round(x.pru * 100)} /></div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <Money cents={x.value} className="font-medium" />
+                    <div className="text-xs">
+                      <Money cents={x.unrealized} tone="gain" />
+                      {x.cost > 0 && <span className="text-muted"> ({fmtPct(x.unrealized / x.cost)})</span>}
+                    </div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+          {noQuote.length > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              Sans cours en direct : {noQuote.map((x) => x.asset.name).join(', ')}. Touche un titre pour renseigner son ticker,
+              et ajoute ce ticker au fichier <span className="font-mono">tickers.txt</span> du dépôt GitHub.
+            </p>
+          )}
+          {q.error && <p className="mt-2 text-xs text-muted">Cours en direct indisponibles (hors ligne ?) : derniers cours connus affichés.</p>}
+        </Card>
+      )}
 
       {/* Plafond */}
       <Card>
@@ -95,6 +147,33 @@ export default function Portfolio({ plan, s, onAddOp }: {
           <p className="mt-2 text-xs text-muted">Gain net de frais par rapport au PRU. Dans un PEA, l’impôt n’est dû qu’au retrait.</p>
         </Card>
       )}
+
+      {editAsset && (
+        <Sheet title="Titre" compact onClose={() => setEditAsset(null)}>
+          <AssetTicker asset={editAsset} onClose={() => setEditAsset(null)} />
+        </Sheet>
+      )}
     </div>
+  )
+}
+
+/** Nom et ticker d'un titre (le ticker sert à retrouver son cours en direct). */
+function AssetTicker({ asset, onClose }: { asset: PeaAsset; onClose: () => void }) {
+  const [name, setName] = useState(asset.name)
+  const [symbol, setSymbol] = useState(asset.symbol)
+  return (
+    <form className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault()
+      if (!name.trim()) return
+      await save('pea_assets', { ...asset, name: name.trim(), symbol: symbol.trim().toUpperCase() })
+      onClose()
+    }}>
+      <label className="block"><span className={cls.label}>Nom</span>
+        <input className={cls.input} value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="block"><span className={cls.label}>Ticker (ex : CW8, PSP5, AI)</span>
+        <input className={cls.input} value={symbol} autoCapitalize="characters" onChange={(e) => setSymbol(e.target.value)} /></label>
+      <p className="text-xs text-muted">Ticker Euronext Paris, sans « .PA ». Pour une autre place, mets le suffixe Yahoo (ex : SAP.DE).</p>
+      <button className={`${cls.primary} w-full`} type="submit">Enregistrer</button>
+    </form>
   )
 }
