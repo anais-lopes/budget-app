@@ -1,7 +1,8 @@
 import type { RemoteStore } from './SyncProvider'
 
-// « drive.appdata » : dossier caché réservé à l'appli, invisible dans ton Drive ; l'appli ne voit AUCUN autre fichier.
-const SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
+// « drive.appdata » : dossier caché réservé à l'appli (fichier de synchro chiffré).
+// « drive.file » : uniquement les fichiers CRÉÉS par l'appli (dossier visible « Garanties ») ; le reste de ton Drive reste invisible pour elle.
+const SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file'
 const FILE_NAME = 'budget-app-data.json'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,32 +20,58 @@ function loadGoogleScript(): Promise<void> {
   return gis
 }
 
+/** Charge le script Google à l'avance : la fenêtre de connexion s'ouvre alors tout de suite au clic. */
+export const preloadGoogle = () => { loadGoogleScript().catch(() => { /* hors ligne : on réessaiera au clic */ }) }
+
+// Jeton gardé en mémoire (jamais enregistré) : évite de rouvrir la fenêtre Google à chaque envoi pendant ~1 h.
+let cached: { clientId: string; token: string; exp: number } | null = null
+
 /** Ouvre la fenêtre de connexion Google (à appeler depuis un clic) et renvoie un jeton valable ~1 h. */
-async function getToken(clientId: string): Promise<string> {
+export async function driveToken(clientId: string): Promise<string> {
+  clientId = clientId.trim()
+  if (cached && cached.clientId === clientId && cached.exp > Date.now()) return cached.token
   await loadGoogleScript()
   return new Promise((resolve, reject) => {
     const client = (window as any).google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: SCOPE,
-      callback: (r: any) => (r.error ? reject(new Error('Connexion Google refusée.')) : resolve(r.access_token)),
+      callback: (r: any) => {
+        if (r.error) return reject(new Error('Connexion Google refusée.'))
+        const g = (window as any).google.accounts.oauth2
+        if (g.hasGrantedAllScopes && !g.hasGrantedAllScopes(r, ...SCOPE.split(' '))) {
+          return reject(new Error('Autorise l’accès à Google Drive (les deux cases) pour continuer.'))
+        }
+        cached = { clientId, token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 - 60_000 }
+        resolve(r.access_token)
+      },
       error_callback: (e: any) => reject(new Error(e?.type === 'popup_closed' ? 'Connexion annulée.' : 'Connexion Google impossible.')),
     })
     client.requestAccessToken({ prompt: '' })
   })
 }
 
+/** Erreur Drive avec son code HTTP (ex. 404 = fichier supprimé du Drive). */
+export class DriveError extends Error {
+  status: number
+  constructor(status: number, message: string) { super(message); this.status = status }
+}
+
+/** Appel authentifié à l'API Drive. */
+export async function driveApi(token: string, url: string, init: RequestInit = {}) {
+  const res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
+  if (!res.ok) {
+    if (res.status === 401) { cached = null; throw new DriveError(401, 'Session Google expirée : réessaie.') }
+    if (res.status === 404) throw new DriveError(404, 'Fichier introuvable sur Google Drive.')
+    throw new DriveError(res.status, `Google Drive a refusé la requête (${res.status}). Vérifie que l’API Drive est activée pour ton projet.`)
+  }
+  return res
+}
+
 class DriveStore implements RemoteStore {
   private token: string
   constructor(token: string) { this.token = token }
 
-  private async api(url: string, init: RequestInit = {}) {
-    const res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${this.token}` } })
-    if (!res.ok) {
-      if (res.status === 401) throw new Error('Session Google expirée : relance la synchronisation.')
-      throw new Error(`Google Drive a refusé la requête (${res.status}). Vérifie que l’API Drive est activée pour ton projet.`)
-    }
-    return res
-  }
+  private api(url: string, init: RequestInit = {}) { return driveApi(this.token, url, init) }
 
   private async findId(): Promise<string | null> {
     const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`)
@@ -78,5 +105,5 @@ class DriveStore implements RemoteStore {
 }
 
 export async function connectDrive(clientId: string): Promise<RemoteStore> {
-  return new DriveStore(await getToken(clientId.trim()))
+  return new DriveStore(await driveToken(clientId))
 }
