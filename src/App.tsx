@@ -91,7 +91,7 @@ export default function App() {
         ) : tab === 'investir' ? (
           <Invest p={p} />
         ) : tab === 'plus' ? (
-          <More d={d} hidden={hidden} setHidden={setHidden} />
+          <More d={d} hidden={hidden} setHidden={setHidden} onEdit={editTx} />
         ) : (
           <Budgets d={d} />
         )}
