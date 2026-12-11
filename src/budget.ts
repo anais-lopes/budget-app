@@ -1,6 +1,7 @@
 /**
  * Moteur de budgets — fonctions pures. Montants en CENTIMES.
  * Seules les DÉPENSES comptent (les revenus ne consomment pas de budget), par devise de compte.
+ * Les dépenses de VOYAGE sont exclues : elles sont suivies dans leur voyage.
  */
 import { save, uid, type Account, type Budget, type Category, type Recurring, type Transaction } from './db'
 import { shiftMonth } from './data'
@@ -30,10 +31,13 @@ export function budgetFor(rows: Budget[], catId: string | null, cur: string, mon
   return best && best.amount > 0 ? best.amount : null
 }
 
-export function spentIn(c: Pick<Ctx, 'txs' | 'accById'>, month: string, cur: string, catId?: string, variableOnly = false) {
+export function spentIn(c: Pick<Ctx, 'txs' | 'accById' | 'cats'>, month: string, cur: string, catId?: string, variableOnly = false) {
+  const tripCats = new Set(c.cats.filter((x) => x.trip).map((x) => x.id))
   let s = 0
   for (const t of c.txs) {
     if (t.kind === 'revenu' || !t.date.startsWith(month)) continue
+    // Les dépenses de voyage ont leur propre suivi : elles ne consomment pas les budgets mensuels
+    if (t.trip_id || tripCats.has(t.category_id)) continue
     if (c.accById.get(t.account_id)?.currency !== cur) continue
     if (catId && t.category_id !== catId) continue
     if (variableOnly && t.recurring_id) continue
@@ -42,7 +46,7 @@ export function spentIn(c: Pick<Ctx, 'txs' | 'accById'>, month: string, cur: str
   return s
 }
 
-const expenseCats = (cats: Category[]) => cats.filter((x) => (x.kind ?? 'depense') === 'depense')
+const expenseCats = (cats: Category[]) => cats.filter((x) => (x.kind ?? 'depense') === 'depense' && !x.trip)
 
 /** Budget global du mois : explicite, ou à défaut la somme des budgets par catégorie. */
 export function globalFor(c: Ctx, cur: string, month: string) {
