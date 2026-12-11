@@ -101,7 +101,7 @@ export default function App() {
         ) : tab === 'investir' ? (
           <Invest p={p} addSignal={peaAdd} />
         ) : tab === 'plus' ? (
-          <More d={d} onEdit={editTx} />
+          <More d={d} p={p} onEdit={editTx} />
         ) : (
           <Budgets d={d} />
         )}
