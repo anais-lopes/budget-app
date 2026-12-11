@@ -1,0 +1,30 @@
+name: Cours de bourse
+# Toutes les 15 min pendant la séance d'Euronext Paris (heures UTC, lundi-vendredi),
+# plus un passage après la clôture. Lancement manuel possible depuis l'onglet Actions.
+on:
+  schedule:
+    - cron: '*/15 7-16 * * 1-5'
+    - cron: '0 18 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: quotes
+  cancel-in-progress: true
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node .github/scripts/quotes.mjs tickers.txt /tmp/quotes.json
+      # Publie quotes.json seul sur la branche « quotes » (écrasée à chaque fois : pas d'historique qui grossit).
+      # Cette branche ne déclenche pas le déploiement de l'appli.
+      - run: |
+          cd "$(mktemp -d)"
+          git init -q -b quotes
+          cp /tmp/quotes.json .
+          git add quotes.json
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Cours $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" quotes
