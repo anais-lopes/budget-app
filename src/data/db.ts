@@ -307,11 +307,14 @@ const TRIP_SEED: [string, string, string][] = [
   ['cat-voyage-divers', 'Divers', '#94A3B8'],
 ]
 
-const SEED: [string, string][] = [
-  ['Courses', '#3985D6'], ['Logement', '#6FB1F0'], ['Transport', '#2A6CB8'],
-  ['Restaurants', '#8FC4F5'], ['Santé', '#4FD1C5'], ['Loisirs', '#7C8CF8'],
-  ['Abonnements', '#1F4F8F'], ['Autre', '#94A3B8'],
+// Identifiants FIXES ici aussi : sinon chaque nouvel appareil crée ses propres « Courses », « Logement »… en double.
+const SEED: [string, string, string][] = [
+  ['cat-depense-courses', 'Courses', '#3985D6'], ['cat-depense-logement', 'Logement', '#6FB1F0'],
+  ['cat-depense-transport', 'Transport', '#2A6CB8'], ['cat-depense-restaurants', 'Restaurants', '#8FC4F5'],
+  ['cat-depense-sante', 'Santé', '#4FD1C5'], ['cat-depense-loisirs', 'Loisirs', '#7C8CF8'],
+  ['cat-depense-abonnements', 'Abonnements', '#1F4F8F'], ['cat-depense-autre', 'Autre', '#94A3B8'],
 ]
+export const DEFAULT_EXPENSE_IDS = SEED.map(([id]) => id)
 
 // Identifiants FIXES : si plusieurs appareils créent ces catégories, elles fusionnent au lieu de se dupliquer.
 const INCOME_SEED: [string, string, string][] = [
@@ -335,16 +338,60 @@ export async function seedIfEmpty() {
     const next = OLD_TO_NEW[c.color.toLowerCase()]
     if (next) await save('categories', { ...c, color: next })
   }
-  if (firstRun) {
-    for (const [name, color] of SEED) {
-      await save('categories', { id: uid(), name, color, kind: 'depense', updated_at: 0, deleted_at: null })
+  // Les catégories par défaut sont écrites avec updated_at = 0 (et non via save(), qui met l'heure actuelle) :
+  // à la synchro, la version que tu as modifiée ou supprimée sur un autre appareil gagne toujours.
+  const addDefault = async (id: string, name: string, color: string, kind: TxKind, trip?: boolean) => {
+    // Une catégorie supprimée n'est pas recréée (get() voit aussi les lignes supprimées)
+    if (await db.categories.get(id)) return
+    await db.categories.put({ id, name, color, kind, ...(trip ? { trip } : {}), updated_at: 0, deleted_at: null })
+  }
+  if (firstRun) for (const [id, name, color] of SEED) await addDefault(id, name, color, 'depense')
+  for (const [id, name, color] of INCOME_SEED) await addDefault(id, name, color, 'revenu')
+  for (const [id, name, color] of TRIP_SEED) await addDefault(id, name, color, 'depense', true)
+  await dedupeCategories()
+}
+
+/**
+ * Fusionne les catégories en double (même nom et même type) : les opérations, récurrences et budgets
+ * sont rattachés à la catégorie conservée, puis les doublons sont supprimés.
+ * La catégorie conservée est celle au plus petit identifiant : tous les appareils font donc le même choix.
+ */
+export async function dedupeCategories() {
+  await db.transaction('rw', [db.categories, db.transactions, db.recurrings, db.budgets, db.outbox], async () => {
+    const all = await db.categories.toArray()
+    const key = (c: Category) =>
+      `${c.kind ?? 'depense'}|${c.trip ? 'voyage' : ''}|${c.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase()}`
+    const kept = new Map<string, string>()
+    for (const c of all.filter((x) => !x.deleted_at).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      if (!kept.has(key(c))) kept.set(key(c), c.id)
     }
-  }
-  for (const [id, name, color] of INCOME_SEED) {
-    if (!(await db.categories.get(id))) await save('categories', { id, name, color, kind: 'revenu', updated_at: 0, deleted_at: null })
-  }
-  // Une catégorie de voyage supprimée n'est pas recréée (get() voit aussi les lignes supprimées)
-  for (const [id, name, color] of TRIP_SEED) {
-    if (!(await db.categories.get(id))) await save('categories', { id, name, color, kind: 'depense', trip: true, updated_at: 0, deleted_at: null })
-  }
+    // ancien identifiant -> identifiant conservé. Les doublons déjà supprimés comptent aussi :
+    // une opération saisie hors ligne sur un autre appareil peut encore les utiliser.
+    const moved = new Map<string, string>()
+    for (const c of all) {
+      const target = kept.get(key(c))
+      if (target && target !== c.id) moved.set(c.id, target)
+    }
+    if (!moved.size) return
+
+    for (const t of await db.transactions.toArray()) {
+      const to = moved.get(t.category_id)
+      if (to && !t.deleted_at) await save('transactions', { ...t, category_id: to })
+    }
+    for (const r of await db.recurrings.toArray()) {
+      const to = moved.get(r.category_id)
+      if (to && !r.deleted_at) await save('recurrings', { ...r, category_id: to })
+    }
+    // Budgets : si les deux doublons en avaient un pour le même mois, le plus récent est conservé
+    const budgets = (await db.budgets.toArray()).filter((b) => !b.deleted_at).sort((a, b) => b.updated_at - a.updated_at)
+    const seen = new Set<string>()
+    for (const b of budgets) {
+      const cat = b.category_id && (moved.get(b.category_id) ?? b.category_id)
+      const k = `${cat}|${b.currency}|${b.from_month}`
+      if (seen.has(k)) await remove('budgets', b)
+      else if (cat !== b.category_id) await save('budgets', { ...b, category_id: cat })
+      seen.add(k)
+    }
+    for (const c of all) if (moved.has(c.id) && !c.deleted_at) await remove('categories', c)
+  })
 }
