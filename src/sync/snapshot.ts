@@ -1,4 +1,4 @@
-import { db, type Row, type TableName } from '../data/db'
+import { db, dedupeCategories, DEFAULT_EXPENSE_IDS, type Category, type Row, type TableName } from '../data/db'
 
 /** Toutes les tables synchronisées/sauvegardées (chaque ligne a id, updated_at et deleted_at).
  *  Les photos des garanties (warranty_photos) n'y sont volontairement PAS : elles vivent sur Drive. */
@@ -26,6 +26,25 @@ export async function exportSnapshot(): Promise<Snapshot> {
 const valid = (r: unknown): r is Row =>
   !!r && typeof (r as Row).id === 'string' && typeof (r as Row).updated_at === 'number'
 
+/**
+ * Retire les catégories par défaut créées à l'installation de cet appareil, jamais modifiées ni utilisées,
+ * et absentes du fichier importé (tu les avais renommées ou supprimées, ou le fichier a d'anciens identifiants).
+ */
+async function dropUnusedDefaults(incoming: Row[]) {
+  const cats = incoming as Category[]
+  if (!cats.some((c) => !c.deleted_at && (c.kind ?? 'depense') === 'depense' && !c.trip)) return
+  const inFile = new Set(cats.map((c) => c.id))
+  const used = new Set<string | null>([
+    ...(await db.transactions.toArray()).map((t) => t.category_id),
+    ...(await db.recurrings.toArray()).map((r) => r.category_id),
+    ...(await db.budgets.toArray()).map((b) => b.category_id),
+  ])
+  const local = await db.categories.bulkGet(DEFAULT_EXPENSE_IDS)
+  await db.categories.bulkDelete(
+    local.flatMap((c) => (c && c.updated_at === 0 && !inFile.has(c.id) && !used.has(c.id) ? [c.id] : [])),
+  )
+}
+
 /** Fusionne un fichier dans la base locale. Renvoie le nombre de lignes ajoutées ou mises à jour. */
 export async function mergeSnapshot(snap: Snapshot): Promise<number> {
   if (!snap || snap.app !== 'budget-app' || typeof snap.tables !== 'object') throw new Error('Fichier non reconnu.')
@@ -43,7 +62,9 @@ export async function mergeSnapshot(snap: Snapshot): Promise<number> {
         changed += newer.length
       }
     }
+    await dropUnusedDefaults(snap.tables.categories ?? [])
   })
+  await dedupeCategories()
   return changed
 }
 
