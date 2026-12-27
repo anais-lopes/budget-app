@@ -103,7 +103,12 @@ export default function Home({ d, p, goTo }: { d: Data; p: PeaData; onEdit?: (t:
               <span className="truncate font-semibold">✈ {trip.name}</span>
               <span className="shrink-0 text-muted">Jour {tripDayNumber(trip)} / {tripDays(trip)}</span>
             </div>
-            <Money cents={tripNow.spent} currency={trip.currency} className="text-2xl font-semibold" />
+            {/* un total par devise de compte : aucune dépense n'est ignorée si le compte n'est pas dans la devise du voyage */}
+            <div className="flex flex-wrap gap-x-3 text-2xl font-semibold">
+              {tripNow.byCur.length === 0
+                ? <Money cents={0} currency={trip.currency} />
+                : tripNow.byCur.map(([cur, v]) => <Money key={cur} cents={v} currency={cur} />)}
+            </div>
             {trip.budget ? <TripBudgetBar spent={tripNow.spent} budget={trip.budget} currency={trip.currency} /> : null}
           </Card>
         </button>
